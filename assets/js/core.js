@@ -436,26 +436,60 @@
   D.mailAutoStatus = function () {
     var box = D.h('div', { class: 'mail-over-tile mail-auto' }, D.h('span', { class: 'note', text: '오늘 자동 발송' }), D.h('b', { text: '확인 중…' }));
     var today = D.today();
+    function kstHM(ts) { return ts ? new Date(new Date(ts).getTime() + 9 * 3600e3).toISOString().slice(11, 16) : ''; }
+    function addMin(hm, n) { var m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + n; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+    // 결론을 예약 시각 뒤에 입력했을 때: 자동 발송은 이미 보류됐으므로 여기서 바로 보냄 (수신자 전체, 오늘 날짜)
+    async function sendNow(btn) {
+      if (!window.confirm('오늘(' + D.fmtLong(today) + ') 메일을 수신자 전체에게 지금 보낼까요?')) return;
+      btn.disabled = true; btn.textContent = '요청하는 중…';
+      try {
+        var r = await D.rpc('admin_request_mail', { p_date: today, p_test_to: null });
+        D.set(box, D.h('span', { class: 'note', text: '오늘 자동 발송' }), D.h('b', { text: '바로 발송 요청함' }),
+          D.h('span', { class: 'note', text: r && r.dispatched ? '보내는 중입니다. 1~2분 뒤 메일 리포트 › 최근 보내기 기록에서 결과를 확인하세요.'
+            : '요청을 남겼습니다. 바로 보내려면 GitHub › Actions › mail-send › Run workflow 를 누르세요.' }));
+        box.className = 'mail-over-tile mail-auto ok' + (box.classList.contains('wide') ? ' wide' : '');
+      } catch (e) { btn.disabled = false; btn.textContent = '지금 바로 발송'; window.alert('요청하지 못했습니다: ' + ((e && e.message) || e)); }
+    }
     Promise.all([
       D.rpc('dash_schedules').catch(function () { return {}; }),
-      D.q(D.sb.from('daily_summaries').select('model,status').eq('kind', 'daily').eq('summary_date', today)).catch(function () { return []; }),
-      D.q(D.sb.from('mail_send_logs').select('status,sent_at').eq('mail_kind', 'daily').eq('mail_date', today).in('status', ['success', 'partial']).limit(1)).catch(function () { return []; })
+      D.q(D.sb.from('daily_summaries').select('model,status,created_at,updated_at').eq('kind', 'daily').eq('summary_date', today)).catch(function () { return []; }),
+      D.q(D.sb.from('mail_send_logs').select('status,sent_at').eq('mail_kind', 'daily').eq('mail_date', today).in('status', ['success', 'partial']).limit(1)).catch(function () { return []; }),
+      D.q(D.sb.from('mail_requests').select('status,requested_at').eq('mail_kind', 'daily').eq('mail_date', today).in('status', ['requested', 'dispatched']).limit(1)).catch(function () { return []; })
     ]).then(function (r) {
       var it = ((r[0] || {}).items || []).filter(function (x) { return x.name === 'mail_daily'; })[0] || {};
-      var entered = (r[1] || []).some(function (x) { return x.model === 'claude-app' && x.status !== 'failed'; });
-      var sent = (r[2] || [])[0];
+      var row = (r[1] || []).filter(function (x) { return x.model === 'claude-app' && x.status !== 'failed'; })[0];
+      var entered = !!row;
+      var sent = (r[2] || [])[0], pending = (r[3] || [])[0];
       var tm = it.run_time || '';
       var now = new Date(Date.now() + 9 * 3600e3), hm = now.toISOString().slice(11, 16), wd = now.getUTCDay();
       var off = it.weekdays_only && (wd === 0 || wd === 6);
+      var past = tm && hm >= tm;
+      // 예약 시각 이전에 입력했는지 (마지막 저장 시각 기준. 9시 규칙 결론이 먼저 만든 줄을 덮어쓰므로 created_at 은 못 씀)
+      var enteredAt = row ? kstHM(row.updated_at) : '';
+      var enteredToday = row && new Date(new Date(row.updated_at).getTime() + 9 * 3600e3).toISOString().slice(0, 10) === today;
+      var beforeTime = entered && (!enteredToday || !tm || enteredAt < tm);
       var sendBtn = D.h('button', { type: 'button', class: 'btn small primary', text: '지금 직접 보내기', onclick: openMailDialog });
+      var nowBtn = D.h('button', { type: 'button', class: 'btn small primary', text: '지금 바로 발송' });
+      nowBtn.onclick = function () { sendNow(nowBtn); };
+      var viewBtn = D.h('a', { class: 'btn small', href: D.root + 'index.html?send=1', text: '메일 내용 보기' });
       var inputLink = /admin-summary\.html/.test(location.pathname) ? null : D.h('a', { class: 'btn small', href: 'admin-summary.html', text: '오늘의 결론 입력 →' });
       var st, cls = '', note, acts = null;
       if (sent) { st = '발송 완료'; note = D.fmtTime(sent.sent_at) + ' 에 보냄'; }
+      else if (pending) { st = '발송 요청 처리 중'; cls = ' ok'; note = D.fmtTime(pending.requested_at) + ' 에 요청함 · 1~2분 뒤 결과 확인'; }
       else if (it.enabled === false) { st = '자동 발송 꺼짐'; note = '메일 수신자 화면에서 켤 수 있음 · 필요하면 직접 보내기'; acts = sendBtn; }
       else if (off) { st = '오늘은 쉼 (주말)'; note = '평일에만 자동 발송'; }
-      else if (entered) { st = tm && hm >= tm ? '자동 발송 진행 중' : tm + ' 자동 발송 예정'; cls = ' ok'; note = '오늘의 결론이 입력되어 있어 예약 시각에 보냅니다'; }
+      else if (entered && !past) { st = tm + ' 자동 발송 예정'; cls = ' ok'; note = '오늘의 결론이 입력되어 있어 예약 시각에 보냅니다'; }
+      else if (entered && beforeTime && hm < addMin(tm, 20)) { st = '자동 발송 진행 중'; cls = ' ok'; note = '예약 시각에 보내는 중입니다 · 잠시 뒤 다시 확인하세요'; }
+      else if (entered) {
+        // 예약 시각이 지난 뒤 결론을 입력했거나, 자동 발송 기록이 없음 → 바로 보내기
+        st = beforeTime ? '자동 발송 기록 없음' : '결론 입력 완료 · 아직 안 보냄';
+        cls = ' warn';
+        note = beforeTime ? '예약 시각이 지났는데 보낸 기록이 없습니다. 내용을 확인하고 바로 보내세요'
+          : tm + ' 자동 발송은 결론이 없어 보류됐습니다 (' + enteredAt + ' 입력). 바로 보내세요';
+        acts = [viewBtn, nowBtn];
+      }
       else if (tm && hm < tm) { st = '결론 미입력 · ' + tm + ' 전까지 입력'; cls = ' warn'; note = '입력하지 않으면 자동 발송은 보류되고, 직접 보내야 합니다'; acts = inputLink; }
-      else { st = '보류됨 (결론 미입력)'; cls = ' warn'; note = '오늘의 결론을 입력한 뒤 직접 보내 주세요'; acts = [inputLink, sendBtn]; }
+      else { st = '보류됨 (결론 미입력)'; cls = ' warn'; note = '오늘의 결론을 입력하면 여기에 [지금 바로 발송] 버튼이 나옵니다'; acts = [inputLink, sendBtn]; }
       box.className = 'mail-over-tile mail-auto' + cls + (box.classList.contains('wide') ? ' wide' : '');
       D.set(box, D.h('span', { class: 'note', text: '오늘 자동 발송' }), D.h('b', { text: st }), D.h('span', { class: 'note', text: note }),
         acts ? D.h('span', { class: 'chips' }, acts) : null);

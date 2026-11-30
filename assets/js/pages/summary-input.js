@@ -95,7 +95,7 @@
     if (!a) { say('Claude 가 준 답을 붙여넣어 주세요.', 'error'); return; }
     try {
       await D.rpc('admin_save_brief', { p_date: day, p_answer: a, p_input_count: prompt ? prompt.input_count : 0 });
-      say(D.fmtLong(day) + ' 결론을 저장했습니다. SUMMARY 화면에 바로 보입니다.' + (day === D.today() ? ' 오늘 메일은 예약 시각에 자동 발송됩니다.' : ''));
+      say(D.fmtLong(day) + ' 결론을 저장했습니다. SUMMARY 화면에 바로 보입니다.' + (day === D.today() ? ' 예약 시각이 지났다면 위 [지금 바로 발송]으로 보내세요.' : ''));
       D.set(autoBox, D.mailAutoStatus());
       answer.value = '';
       load();
