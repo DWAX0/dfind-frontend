@@ -72,14 +72,15 @@
   // 뉴스는 언론사 원문(새 창), 그 밖(허가·지정·공시 등)은 대시보드 정보 보기
   //   (식약처 게시판 주소는 바로 열면 '서버처리중 오류(500)'가 나는 경우가 있어 대시보드 화면을 거침 — 거기서 원본 보기)
   function isNews(id) { return /^news:/.test(id || ''); }
-  D.briefHref = function (id, url) {
+  D.briefHref = function (id, url, companyId) {
     if (isNews(id) && url) return { href: url, target: '_blank', rel: 'noopener noreferrer', title: '언론사 원문 (새 창)' };
+    if (D.isRegKey(id)) return { href: D.regHref(id, companyId), title: '기업 정보 › 허가 제품' };  // 대장 엑셀에서 뽑은 허가 제품
     if (id) return { href: D.itemHref(id), title: '대시보드에서 자세히 보기' };
     return url ? { href: url, target: '_blank', rel: 'noopener noreferrer' } : null;
   };
   function evLink(e) {
     var label = [e.press, e.date].filter(Boolean).join(' ');
-    var at = D.briefHref(e.item_id, e.url);
+    var at = D.briefHref(e.item_id, e.url, e.company_id);
     if (!at) return h('span', { text: label });
     at.text = label || '원문';
     if (e.title) at.title = e.title;
@@ -112,7 +113,7 @@
       h('span', { class: 'tech-badge ' + side + (/허가/.test(x.badge || '') ? ' ok' : ''), text: x.badge || x.kind || '' }),
       x.company ? (x.company_id ? h('a', { class: 'tech-co', href: D.companyHref(x.company_id), text: x.company }) : h('b', { class: 'tech-co', text: x.company })) : null,
       (function () {
-        var at = D.briefHref(x.item_id, x.url);
+        var at = D.briefHref(x.item_id, x.url, x.company_id);
         if (!at) return h('span', { class: 'tech-desc', text: x.desc || '' });
         at.class = 'tech-desc'; at.text = x.desc || x.badge || '자세히';
         return h('a', at);

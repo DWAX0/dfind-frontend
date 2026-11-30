@@ -15,6 +15,8 @@
   var it;
   try { it = await D.rpc('dash_item', { p_key: key }); } catch (e) { D.set(main, back(), D.fail(e)); return; }
   if (!it) { D.set(main, back(), D.empty('정보를 찾을 수 없습니다. (네이버 기사는 20일이 지나면 지워집니다)')); return; }
+  // 허가 제품(대장 엑셀에서 뽑은 줄)은 따로 볼 페이지가 없어 그 기업의 '허가 제품' 탭으로 (메일 링크 등)
+  if (D.isRegKey(key) && it.company && it.company.id) { location.replace(D.regHref(key, it.company.id)); return; }
   var source = SRC[key.split(':')[0]] || (key.indexOf('mfds_innov:') === 0 ? 'mfds' : null);
 
   function original(big) {

@@ -165,7 +165,7 @@
         h('a', { class: 'btn small', href: 'company.html' }, D.svg('M15 5l-7 7 7 7', 20), '기업 목록'),
         h('a', { class: 'btn small', href: 'radar.html', text: '기업 레이더' }), starSlot),
       box);
-    D.renderCompany(box, data, { mode: 'full', tab: qs.get('tab'), focus: qs.get('focus'), starSlot: starSlot });
+    D.renderCompany(box, data, { mode: 'full', tab: qs.get('tab'), focus: qs.get('focus'), reg: qs.get('reg'), starSlot: starSlot });
     document.title = data.company.company_name + ' · D*Find';
   }
 })();

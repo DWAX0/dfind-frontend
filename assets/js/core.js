@@ -154,8 +154,16 @@
   };
 
   /* 제목 링크: 원문 주소가 있으면 바로 (새 창), 없을 때만 대시보드 정보 보기 */
+  /* 허가 제품(디지털의료기기 정보방 대장 엑셀에서 뽑은 줄, emedi_reg:N): 원본 페이지 대신 그 기업의 '허가 제품' 탭으로 (그 제품을 펼쳐 보여 줌)
+     기업이 없으면 대시보드 정보 보기 */
+  D.isRegKey = function (key) { return /^emedi_reg:\d+$/.test(key || ''); };
+  D.regHref = function (key, companyId) {
+    var id = String(key || '').split(':')[1];
+    return companyId ? D.companyHref(companyId) + '&tab=' + encodeURIComponent('허가 제품') + '&reg=' + encodeURIComponent(id) : D.itemHref(key);
+  };
   D.titleLink = function (f, cls) {
     var t = D.clean(f.title) || '(제목 없음)';
+    if (D.isRegKey(f.item_key)) return D.h('a', { class: cls || 'list-title', href: D.regHref(f.item_key, f.company_id), title: '기업 정보 › 허가 제품', text: t });
     return f.url ? D.h('a', { class: cls || 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
                  : D.h('a', { class: cls || 'list-title', href: D.itemHref(f.item_key), text: t });
   };
@@ -171,8 +179,9 @@
     }
     // 제목 → 대시보드 안 자세히 보기 (뉴스는 언론사 원문으로 바로, 새 창), 옆에 원본 보기 · 첨부는 원본 사이트에서 바로 받기
     var isNews = /^news:/.test(f.item_key || '') && f.url;
+    var isReg = D.isRegKey(f.item_key);
     var title = isNews ? D.h('a', { class: 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '언론사 원문 (새 창)', text: D.clean(f.title) || '(제목 없음)' })
-      : D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
+      : D.h('a', { class: 'list-title', href: isReg ? D.regHref(f.item_key, f.company_id) : D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
     var files = (o.files || []).filter(function (x) { return x.download_url; });
     return D.h('div', { class: 'list-item' },
       D.h('div', { class: 'list-meta' },
@@ -184,7 +193,8 @@
       title,
       f.detail && !o.noDetail ? D.h('span', { class: 'list-detail', text: D.clean(f.detail).slice(0, 220) }) : null,
       files.length ? D.h('span', { class: 'list-files' }, files.map(function (x) { return D.fileLink(x); })) : null,
-      isNews ? null : D.h('span', { class: 'list-links' }, D.h('a', { href: D.itemHref(f.item_key), text: '내용 보기' }),
+      isNews ? null : isReg ? D.h('span', { class: 'list-links' }, D.h('a', { href: D.regHref(f.item_key, f.company_id), text: '허가 제품 보기' }))
+      : D.h('span', { class: 'list-links' }, D.h('a', { href: D.itemHref(f.item_key), text: '내용 보기' }),
         f.url ? D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기' }) : null));
   };
   /* 첨부 '원본 내려받기' (원본 사이트 주소) */

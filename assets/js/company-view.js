@@ -302,9 +302,10 @@
     if (!r.review_post_id || !D.openReview) return null;
     return h('button', { type: 'button', class: 'btn small', text: label, onclick: function (e) { e.stopPropagation(); D.openReview(r); } });
   }
-  function registrationTable(list) {
+  function registrationTable(list, openId) {
     if (!list.length) return D.empty('허가 정보가 없습니다.');
     var body = h('tbody');
+    var target = null;
     list.forEach(function (r) {
       var detail = h('tr', { class: 'detail', hidden: true }, h('td', { colspan: 8 }, h('dl', { class: 'info' },
         [['허가번호', r.permit_number], ['제품명', r.product_name], ['구분', STYPE[r.source_type] || r.source_type], ['허가 종류', RTYPE[r.registration_type] || r.registration_type],
@@ -312,9 +313,8 @@
           ['품목', [r.product_category_code, r.product_category_name].filter(Boolean).join(' · ')], ['사용목적', r.intended_use]]
           .filter(function (x) { return x[1]; }).map(function (x) { return [h('dt', { text: x[0] }), h('dd', { text: x[1] })]; }),
         h('dt', { text: '원문' }), h('dd', null, reviewBtn(r, '심사검토 결과 원문·요약'), ' ',
-          !r.review_post_id && r.review_report_url ? h('a', { href: r.review_report_url, target: '_blank', rel: 'noopener noreferrer', text: '심사 결과 보기 ↗' }) : null, ' ',
-          r.page_url ? h('a', { href: r.page_url, target: '_blank', rel: 'noopener noreferrer', text: '이머디에서 보기 ↗' }) : null,
-          !r.review_post_id && !r.review_report_url && !r.page_url ? '-' : null))));
+          !r.review_post_id && r.review_report_url ? h('a', { href: r.review_report_url, target: '_blank', rel: 'noopener noreferrer', text: '심사 결과 보기 ↗' }) : null,
+          !r.review_post_id && !r.review_report_url ? '-' : null))));
       var btn = h('button', { type: 'button', class: 'row-toggle', 'aria-expanded': 'false', 'aria-label': (r.product_name || '') + ' 자세히', text: '▸' });
       var tr = h('tr', { class: 'clickable', onclick: function () {
         detail.hidden = !detail.hidden; btn.setAttribute('aria-expanded', detail.hidden ? 'false' : 'true'); btn.textContent = detail.hidden ? '▸' : '▾';
@@ -324,10 +324,16 @@
         h('td', { class: 'nowrap', text: RTYPE[r.registration_type] || '' }), h('td', null, D.badge(RST[r.approval_status] || '정상', r.approval_status && r.approval_status !== 'active' ? 'bad' : 'ok')),
         h('td', { class: 'nowrap' }, reviewBtn(r, '원문·요약') || h('span', { class: 'note', text: '-' })));
       body.append(tr, detail);
+      // 다른 화면에서 이 제품을 눌러 들어온 경우 (company.html?…&tab=허가 제품&reg=…): 펼쳐 보여 주고 그 줄로
+      if (openId && String(r.registration_id) === String(openId)) {
+        detail.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.textContent = '▾'; tr.classList.add('open', 'focus-row');
+        target = tr;
+      }
     });
+    if (target) setTimeout(function () { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
     return h('div', { class: 'table-wrap' }, h('table', { class: 'grid reg-table' },
       h('thead', null, h('tr', null, ['', '제품명', '허가번호', '등급', '허가일', '종류', '상태', '상세'].map(function (x, i) { return h('th', { scope: 'col', class: i === 0 ? 'w-star' : null, text: x }); }))), body),
-      h('p', { class: 'note', text: '줄을 누르면 사용목적·품목·원문 링크까지 모두 봅니다. 「원문·요약」 = 심사검토 결과 공개 문서의 요약·미리보기·내려받기 (디지털의료기기 정보방에 공개된 제품만).' }));
+      h('p', { class: 'note', text: '줄을 누르면 사용목적·품목까지 모두 봅니다. 「원문·요약」 = 심사검토 결과 공개 문서의 요약·미리보기·내려받기 (디지털의료기기 정보방에 공개된 제품만).' }));
   }
   function trialList(list) {
     if (!list.length) return D.empty('임상시험 승인 정보가 없습니다.');
@@ -392,12 +398,13 @@
     var base = groupAll(data.timeline || [], data.news);           // 처음 불러온 최근 1년 (최근 90일 신호에 씀)
     var st = Object.assign(groupAll(data.timeline || [], data.news), { from: D.addDays(D.today(), -365), to: D.today(), label: '최근 12개월', months: 12 });
     function anyNew(lst) { return lst.some(function (r) { return D.isNew(r.collected_at, 'emedi'); }); }
+    var regOpen = o.reg || null;  // 처음 한 번만 펼침
     var TABS = [
       ['모든 소식', function () { return null; }, function () { return st.all.some(D.isNewItem); }, function () {
         return [h('p', { class: 'note tab-help', text: '이 기업과 관련된 인허가·임상·NECA·뉴스 등 모든 출처의 소식을 날짜순으로 모아 봅니다 (' + st.label + ', ' + D.fmt(st.from) + ' ~ ' + D.fmt(st.to) + ').' }),
           more(st.allGroups, function (g) { return D.listEntry(g, { files: {}, q: '' }); }, 20)]; }],
       ['혁신의료기기', function () { return data.innovations.length; }, function () { return anyNew(data.innovations); }, function () { return innovationCards(data.innovations); }],
-      ['허가 제품', function () { return data.registrations.length; }, function () { return anyNew(data.registrations); }, function () { return registrationTable(data.registrations); }],
+      ['허가 제품', function () { return data.registrations.length; }, function () { return anyNew(data.registrations); }, function () { var id = regOpen; regOpen = null; return registrationTable(data.registrations, id); }],
       ['임상시험', function () { return data.trials.length; }, function () { return anyNew(data.trials); }, function () { return trialList(data.trials); }],
       ['NECA 평가·유예', function () { return st.neca.length; }, function () { return st.neca.some(D.isNewItem); }, function () { return st.neca.length ? st.neca.map(function (f) { return D.feedItem(f); }) : D.empty('이 기간에 NECA 평가·유예 정보가 없습니다.'); }],
       ['뉴스', function () { return st.news.length; }, function () { return st.news.some(D.isNewItem); }, function () { return newsList(st.newsGroups); }]

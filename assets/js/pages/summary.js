@@ -200,7 +200,7 @@
         h('p', { class: 'sig-trend ' + tr[1] }, h('b', { text: tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
         h('span', { class: 'meter small sig-bar' }, D.width(h('span', { class: 'b1' }), x.articles_now / max * 100)),
         ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights))
-          : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', h('a', Object.assign(D.briefHref(n0.item_key, n0.url) || {}, { text: D.clean(n0.title).slice(0, 50) })))
+          : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', h('a', Object.assign(D.briefHref(n0.item_key, n0.url, n0.company_id) || {}, { text: D.clean(n0.title).slice(0, 50) })))
           : h('p', { class: 'sig-line note', text: '이번 주 새 소식은 없습니다.' }),
         comps.length ? h('p', { class: 'note sig-co', text: comps.join(', ') }) : null,
         (evid[x.keyword] || []).length ? h('button', { type: 'button', class: 'btn small sig-ev', text: '근거 ' + evid[x.keyword].length + '건 보기',
@@ -242,7 +242,7 @@
       ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights)) : null,
       ai.evidence ? h('p', { class: 'note', text: 'Claude 가 본 근거: ' + ai.evidence }) : null,
       h('ul', { class: 'ev-list' }, list.map(function (n) {
-        var at = D.briefHref(n.item_key, n.url) || {};
+        var at = D.briefHref(n.item_key, n.url, n.company_id) || {};
         at.text = D.clean(n.title) || '(제목 없음)';
         return h('li', null, h('a', at), n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null,
           h('span', { class: 'note', text: ' · ' + [n.company_name, n.source_label, D.fmt(n.item_date)].filter(Boolean).join(' · ') }));
@@ -271,7 +271,7 @@
     }).map(function (x) { return x[0]; });
     var rows = list.map(function (n) {
       var t = D.clean(n.title) || '(제목 없음)';
-      var at = D.briefHref(n.item_key, n.url) || {};
+      var at = D.briefHref(n.item_key, n.url, n.company_id) || {};
       at.class = 'kn-title'; at.text = t;
       var a = h('a', at);
       return h('div', { class: 'kn-row' },
