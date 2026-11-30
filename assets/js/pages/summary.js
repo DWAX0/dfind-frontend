@@ -37,7 +37,7 @@
   D.set(main, sendBar,
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
       h('p', { class: 'sub' }, h('span', { class: 'greet-notice', text: '사내 전용 · 보기 전용 · 메일 수신자·발송 이력은 표시하지 않음' })), subEl, pastEl)),
-    bar, conclCard, tiles, kindTiles, signals, top, news);
+    bar, conclCard, tiles, signals, top, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
   bar.start();
 
   function settle(p) { return p.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }); }
@@ -59,13 +59,12 @@
       settle(D.rpc('dash_company_scores', { p_as_of: d })),
       settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 })),
       settle(D.rpc('dash_market_signals', { p_date: d })),
-      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 3 }))
+      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 }))  // 근거 보기는 6건, 주요 소식은 3건
     ]);
     var brief = res[1].ok ? D.briefOf(res[1].v) : null;
     drawConclusions(res[1], brief, d, r);
     drawSense(brief, res[3], d);
-    drawTiles(res[0], res[2], '?per=range&from=' + feedFrom + '&to=' + d);
-    drawKinds(res[0], 'per=range&from=' + feedFrom + '&to=' + d);
+    drawTiles(res[0], '?per=range&from=' + feedFrom + '&to=' + d);
     drawSignals(res[4], res[5], brief, d);
     drawTop(res[2]);
     drawNews(res[5], res[4]);
@@ -114,26 +113,23 @@
     D.set(concl, head, D.briefView(brief));
   }
 
-  function drawTiles(rc, rs, q) {
+  // 숫자 칸: 아직 인허가·연구·공시 정보가 적어, 뉴스만 뉴스 화면의 구분(분류 키워드)별 건수로 (전날~당일)
+  var NEWS_TILE_KINDS = ['인허가·정책', '투자', '병원·임상', '연구·R&D', '제품·출시', '전시·해외', '경쟁사·파트너사'];
+  function drawTiles(rc, q) {
     if (!rc.ok) { D.set(tiles, D.fail(rc.e)); return; }
-    var by = {};
-    rc.v.forEach(function (x) { (by[x.category] = by[x.category] || []).push(x); });
-    var kids = ['permit', 'market', 'research', 'disclosure'].map(function (c) {
-      var list = (by[c] || []).sort(function (a, b) { return b.item_count - a.item_count; });
-      var n = list.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
-      return h('a', { class: 'tile', href: D.CAT[c].page + q },
-        h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-' + c }), D.CAT[c].label),
-        h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '건' })),
-        h('span', { class: 'tile-note', text: list.slice(0, 2).map(function (x) { return x.kind + ' ' + x.item_count; }).join(' · ') || '없음' }));
+    var n = {}, total = 0;
+    rc.v.filter(function (x) { return x.category === 'market'; }).forEach(function (x) {
+      n[x.kind] = (n[x.kind] || 0) + Number(x.item_count); total += Number(x.item_count);
     });
-    if (rs.ok) {
-      var up = rs.v.filter(function (x) { return x.delta > 0; }).length, down = rs.v.filter(function (x) { return x.delta < 0; }).length;
-      kids.push(h('a', { class: 'tile', href: 'radar.html' },
-        h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-company' }), '점수 바뀐 기업'),
-        h('span', { class: 'tile-num' }, D.num(up + down), h('small', { text: '곳' })),
-        h('span', { class: 'tile-note', text: '오른 곳 ' + up + ' · 내린 곳 ' + down + ' (전날 대비)' })));
-    }
-    D.set(tiles, kids);
+    var tile = function (label, cnt, href, note, cls) {
+      return h('a', { class: 'tile' + (cls || '') + (cnt ? '' : ' zero'), href: href },
+        h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-market' }), label),
+        h('span', { class: 'tile-num' }, D.num(cnt), h('small', { text: '건' })),
+        note ? h('span', { class: 'tile-note', text: note }) : null);
+    };
+    tiles.classList.add('tiles-news');
+    D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, '전날~당일 · 같은 기사 묶음은 1건', ' tile-all'),
+      NEWS_TILE_KINDS.map(function (k) { return tile(k, n[k] || 0, 'market.html' + q + '&kind=' + encodeURIComponent(k)); }));
   }
 
   function drawKinds(rc, q) {
@@ -190,8 +186,8 @@
     if (!rs.ok) { D.set(signals, head, D.fail(rs.e)); return; }
     var by = {};
     ((brief && brief.market_signals) || []).forEach(function (x) { by[x.keyword] = x; });
-    var firstNews = {};
-    if (rn.ok) rn.v.forEach(function (n) { if (!firstNews[n.keyword]) firstNews[n.keyword] = n; });
+    var firstNews = {}, evid = {};
+    if (rn.ok) rn.v.forEach(function (n) { if (!firstNews[n.keyword]) firstNews[n.keyword] = n; (evid[n.keyword] = evid[n.keyword] || []).push(n); });
     var list = rs.v.slice().sort(function (a, b) { return b.articles_now - a.articles_now || a.sort_order - b.sort_order; });
     var max = Math.max.apply(null, list.map(function (x) { return x.articles_now; }).concat([1]));
     var TR = { up: ['▲', 'up'], down: ['▼', 'down'], flat: ['■', 'flat'] };
@@ -204,9 +200,11 @@
         h('p', { class: 'sig-trend ' + tr[1] }, h('b', { text: tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
         h('span', { class: 'meter small sig-bar' }, D.width(h('span', { class: 'b1' }), x.articles_now / max * 100)),
         ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights))
-          : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', n0.url ? h('a', { href: n0.url, target: '_blank', rel: 'noopener noreferrer', text: D.clean(n0.title).slice(0, 50) }) : D.clean(n0.title).slice(0, 50))
+          : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', h('a', Object.assign(D.briefHref(n0.item_key, n0.url) || {}, { text: D.clean(n0.title).slice(0, 50) })))
           : h('p', { class: 'sig-line note', text: '이번 주 새 소식은 없습니다.' }),
-        comps.length ? h('p', { class: 'note sig-co', text: comps.join(', ') }) : null);
+        comps.length ? h('p', { class: 'note sig-co', text: comps.join(', ') }) : null,
+        (evid[x.keyword] || []).length ? h('button', { type: 'button', class: 'btn small sig-ev', text: '근거 ' + evid[x.keyword].length + '건 보기',
+          onclick: function () { openEvidence(x, ai, evid[x.keyword]); } }) : null);
     });
     var kws = (brief && brief.today_keywords) || [];
     D.set(signals, head, h('div', { class: 'sigs' }, cols),
@@ -235,6 +233,26 @@
     return h('span', { class: 'delta-same', text: '–' });
   }
 
+  // 시그널 근거: 그 키워드로 최근 7일 많이 보도된 소식 (뉴스는 언론사 원문 새 창, 나머지는 대시보드 정보 보기)
+  function openEvidence(x, ai, list) {
+    var dlg = h('dialog', { class: 'dialog wide', 'aria-labelledby': 'ev-dlg-h' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'ev-dlg-h', text: x.keyword + ' · 근거' }),
+        h('span', { class: 'note', text: '최근 7일 기사 ' + x.articles_now + '건 (지난주 ' + x.articles_prev + ') · 많이 보도된 순' }),
+        h('button', { type: 'button', class: 'btn small right', text: '닫기', onclick: function () { dlg.close(); } })),
+      ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights)) : null,
+      ai.evidence ? h('p', { class: 'note', text: 'Claude 가 본 근거: ' + ai.evidence }) : null,
+      h('ul', { class: 'ev-list' }, list.map(function (n) {
+        var at = D.briefHref(n.item_key, n.url) || {};
+        at.text = D.clean(n.title) || '(제목 없음)';
+        return h('li', null, h('a', at), n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null,
+          h('span', { class: 'note', text: ' · ' + [n.company_name, n.source_label, D.fmt(n.item_date)].filter(Boolean).join(' · ') }));
+      })),
+      h('p', { class: 'note' }, h('a', { href: 'market.html', text: '뉴스 화면에서 더 보기 ›' })));
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  }
+
   // 분야별 주요 소식: 핵심 키워드마다 최근 7일 많이 보도된 순 3건 (칼럼·주가 기사 제외), 두 단. 제목은 원문(새 창)
   function drawNews(r, rs) {
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }),
@@ -246,13 +264,16 @@
     var ord = {};
     if (rs && rs.ok) rs.v.slice().sort(function (a, b) { return b.articles_now - a.articles_now || a.sort_order - b.sort_order; })
       .forEach(function (x, i) { ord[x.keyword] = i; });
-    var list = r.v.map(function (n, i) { return [n, i]; }).sort(function (a, b) {
+    var per = {};
+    var list = r.v.filter(function (n) { per[n.keyword] = (per[n.keyword] || 0) + 1; return per[n.keyword] <= 3; })
+      .map(function (n, i) { return [n, i]; }).sort(function (a, b) {
       return ((ord[a[0].keyword] != null ? ord[a[0].keyword] : 99) - (ord[b[0].keyword] != null ? ord[b[0].keyword] : 99)) || a[1] - b[1];
     }).map(function (x) { return x[0]; });
     var rows = list.map(function (n) {
       var t = D.clean(n.title) || '(제목 없음)';
-      var a = n.url ? h('a', { class: 'kn-title', href: n.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
-        : h('a', { class: 'kn-title', href: D.itemHref(n.item_key), text: t });
+      var at = D.briefHref(n.item_key, n.url) || {};
+      at.class = 'kn-title'; at.text = t;
+      var a = h('a', at);
       return h('div', { class: 'kn-row' },
         h('span', { class: 'kn-kw ' + kwClass(n.keyword, n.sort_order), text: n.keyword }),
         h('div', { class: 'kn-main' }, h('div', null, a, n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null),

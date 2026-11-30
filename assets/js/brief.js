@@ -69,11 +69,21 @@
     };
   };
 
+  // 뉴스는 언론사 원문(새 창), 그 밖(허가·지정·공시 등)은 대시보드 정보 보기
+  //   (식약처 게시판 주소는 바로 열면 '서버처리중 오류(500)'가 나는 경우가 있어 대시보드 화면을 거침 — 거기서 원본 보기)
+  function isNews(id) { return /^news:/.test(id || ''); }
+  D.briefHref = function (id, url) {
+    if (isNews(id) && url) return { href: url, target: '_blank', rel: 'noopener noreferrer', title: '언론사 원문 (새 창)' };
+    if (id) return { href: D.itemHref(id), title: '대시보드에서 자세히 보기' };
+    return url ? { href: url, target: '_blank', rel: 'noopener noreferrer' } : null;
+  };
   function evLink(e) {
     var label = [e.press, e.date].filter(Boolean).join(' ');
-    var a = e.url ? h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer', title: e.title || '원문 (새 창)', text: label || '원문' })
-      : e.item_id ? h('a', { href: D.itemHref(e.item_id), title: e.title || '', text: label || '정보 보기' }) : h('span', { text: label });
-    return a;
+    var at = D.briefHref(e.item_id, e.url);
+    if (!at) return h('span', { text: label });
+    at.text = label || '원문';
+    if (e.title) at.title = e.title;
+    return h('a', at);
   }
   function newPill() { return h('span', { class: 'new-pill', text: 'NEW' }); }
 
@@ -101,8 +111,12 @@
     return h('div', { class: 'tech-row' },
       h('span', { class: 'tech-badge ' + side + (/허가/.test(x.badge || '') ? ' ok' : ''), text: x.badge || x.kind || '' }),
       x.company ? (x.company_id ? h('a', { class: 'tech-co', href: D.companyHref(x.company_id), text: x.company }) : h('b', { class: 'tech-co', text: x.company })) : null,
-      x.url ? h('a', { class: 'tech-desc', href: x.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: x.desc || '' })
-        : h('span', { class: 'tech-desc', text: x.desc || '' }),
+      (function () {
+        var at = D.briefHref(x.item_id, x.url);
+        if (!at) return h('span', { class: 'tech-desc', text: x.desc || '' });
+        at.class = 'tech-desc'; at.text = x.desc || x.badge || '자세히';
+        return h('a', at);
+      })(),
       h('span', { class: 'when', text: x.date || '' }), x.is_first_seen ? newPill() : null);
   };
 })();

@@ -1345,3 +1345,14 @@ mark.hl { background: linear-gradient(transparent 45%, #FFE066 45%); color: inhe
 @media (min-width: 1100px) { .kind-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .bcols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sigs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .bcols, .tech, .kn, .sigs { grid-template-columns: 1fr; } }
+/* SUMMARY 숫자 칸: 뉴스 구분별 (8칸) · 시그널 근거 */
+.tiles.tiles-news { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.tiles.tiles-news .tile { padding: 12px 14px; }
+.tiles.tiles-news .tile.zero { opacity: .6; }
+.tiles.tiles-news .tile-all { border-top-color: var(--accent); }
+@media (max-width: 1300px) { .tiles.tiles-news { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .tiles.tiles-news { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sig .sig-ev { margin-top: 8px; }
+.ev-list { list-style: none; padding: 0; margin: 10px 0; }
+.ev-list li { padding: 9px 0; border-bottom: 1px solid var(--line2); }
+.ev-list li a { font-weight: 700; color: var(--ink); }
