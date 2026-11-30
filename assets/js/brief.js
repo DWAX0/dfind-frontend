@@ -1,0 +1,108 @@
+/* 오늘의 결론 v3 그리기 (SUMMARY 화면 · 관리자 › 오늘의 결론 입력 미리 보기가 같이 씀)
+   brief = 프롬프트 v3 답을 DB(brief_resolve_raw)가 풀어 둔 것: headline · columns(4칸) · tech_detection · market_signals · today_keywords
+   brief 가 없는 날(규칙 방식·예전 결론)은 conclusions 문장으로 같은 모양을 만들어 보여 줌 (D.briefOf) */
+(function () {
+  'use strict';
+  var h = D.h;
+  var COLS = [['reg', '인허가·제도'], ['inv', '투자·자금'], ['ch', '병원·해외'], ['risk', '리스크']];
+  // 규칙 결론을 칸에 나눌 때: 근거 정보의 종류 → 칸 (나머지는 인허가·제도)
+  var KIND_COL = {
+    '투자': 'inv', '자금 조달': 'inv', 'R&D 과제': 'inv', '연구·R&D': 'inv', '국가R&D 과제': 'inv', '논문·연구': 'inv',
+    '병원·임상': 'ch', '병원 협력': 'ch', '전시·해외': 'ch', '계약·수주': 'ch', '임상시험 승인': 'ch', '제품·출시': 'ch',
+    '병원 입찰 공고': 'ch', '공공 입찰 공고': 'ch', '공공 조달 낙찰': 'ch',
+    '경쟁사·파트너사': 'risk', '지배구조': 'risk', '실적': 'risk'
+  };
+  D.BRIEF_COLS = COLS;
+
+  /* 글 안의 강조 단어를 형광펜으로 (긴 낱말 먼저, 겹치면 앞의 것) */
+  D.markText = function (text, words) {
+    var t = String(text || '');
+    var ws = (words || []).filter(function (w) { return w && String(w).trim(); }).map(String)
+      .sort(function (a, b) { return b.length - a.length; });
+    if (!ws.length) return [document.createTextNode(t)];
+    var spans = [];
+    ws.forEach(function (w) {
+      var i = t.indexOf(w);
+      if (i < 0) return;
+      var j = i + w.length;
+      if (spans.some(function (s) { return i < s[1] && j > s[0]; })) return;
+      spans.push([i, j]);
+    });
+    spans.sort(function (a, b) { return a[0] - b[0]; });
+    var out = [], last = 0;
+    spans.forEach(function (s) {
+      if (s[0] > last) out.push(document.createTextNode(t.slice(last, s[0])));
+      out.push(h('mark', { class: 'hl', text: t.slice(s[0], s[1]) }));
+      last = s[1];
+    });
+    if (last < t.length) out.push(document.createTextNode(t.slice(last)));
+    return out;
+  };
+  function starWords(text) {
+    var out = [], re = /\*\*(.+?)\*\*/g, m;
+    while ((m = re.exec(String(text || '')))) out.push(m[1]);
+    return out;
+  }
+  function md(s) { return s ? Number(String(s).slice(5, 7)) + '/' + Number(String(s).slice(8, 10)) : ''; }
+
+  /* daily_summaries 한 줄 → brief (v3 이면 그대로, 아니면 결론 문장으로 같은 모양) */
+  D.briefOf = function (row) {
+    if (!row) return null;
+    if (row.brief && row.brief.version) return row.brief;
+    var concl = (row.conclusions || []).filter(function (c) { return c && c.text; });
+    if (!concl.length) return null;
+    var by = {};
+    concl.forEach(function (c) {
+      var r0 = (c.refs || [])[0] || {};
+      var key = KIND_COL[r0.kind] || 'reg';
+      (by[key] = by[key] || []).push({
+        title: r0.company_name || r0.kind || '', line: D.plain(c.text), highlights: starWords(c.text), is_first_seen: false,
+        evidence: (c.refs || []).slice(0, 2).map(function (r) {
+          return { item_id: r.item_key, title: r.title, url: r.url, press: r.kind || '', date: md(r.item_date), company_id: r.company_id };
+        })
+      });
+    });
+    return {
+      version: 0, rule: true, headline: D.plain(concl[0].text), headline_highlights: starWords(concl[0].text),
+      columns: COLS.map(function (c) { return { key: c[0], title: c[1], issues: (by[c[0]] || []).slice(0, 2) }; }),
+      tech_detection: null, market_signals: [], today_keywords: []
+    };
+  };
+
+  function evLink(e) {
+    var label = [e.press, e.date].filter(Boolean).join(' ');
+    var a = e.url ? h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer', title: e.title || '원문 (새 창)', text: label || '원문' })
+      : e.item_id ? h('a', { href: D.itemHref(e.item_id), title: e.title || '', text: label || '정보 보기' }) : h('span', { text: label });
+    return a;
+  }
+  function newPill() { return h('span', { class: 'new-pill', text: 'NEW' }); }
+
+  /* 헤드라인 + 4칸 */
+  D.briefView = function (b) {
+    if (!b) return D.empty('이날 결론이 아직 없습니다.');
+    var cols = COLS.map(function (c) {
+      var col = (b.columns || []).filter(function (x) { return x.key === c[0]; })[0] || { issues: [] };
+      var issues = col.issues || [];
+      return h('div', { class: 'bcol bcol-' + c[0] }, h('h3', { text: c[1] }),
+        issues.length ? issues.map(function (it) {
+          return h('div', { class: 'bissue' },
+            it.title ? h('h4', null, it.title, it.is_first_seen ? newPill() : null) : null,
+            h('p', null, D.markText(it.line, it.highlights)),
+            (it.evidence || []).length ? h('div', { class: 'bev' }, (it.evidence || []).map(function (e, i) {
+              return [i ? h('span', { class: 'sep', text: ' · ' }) : null, evLink(e)];
+            })) : null);
+        }) : h('p', { class: 'note', text: '해당 소식 없음' }));
+    });
+    return [h('p', { class: 'bheadline' }, D.markText(b.headline, b.headline_highlights)), h('div', { class: 'bcols' }, cols)];
+  };
+
+  /* 신기술 확보 감지 한 줄: [배지] 기업 · 한 줄 · 날짜 · NEW */
+  D.techRow = function (x, side) {
+    return h('div', { class: 'tech-row' },
+      h('span', { class: 'tech-badge ' + side + (/허가/.test(x.badge || '') ? ' ok' : ''), text: x.badge || x.kind || '' }),
+      x.company ? (x.company_id ? h('a', { class: 'tech-co', href: D.companyHref(x.company_id), text: x.company }) : h('b', { class: 'tech-co', text: x.company })) : null,
+      x.url ? h('a', { class: 'tech-desc', href: x.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: x.desc || '' })
+        : h('span', { class: 'tech-desc', text: x.desc || '' }),
+      h('span', { class: 'when', text: x.date || '' }), x.is_first_seen ? newPill() : null);
+  };
+})();

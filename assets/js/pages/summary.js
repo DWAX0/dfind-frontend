@@ -1,4 +1,5 @@
-/* 01 SUMMARY: 오늘의 결론(Claude) · 분야별 건수 · 신기술 확보 감지 · 주목 기업 · 분야별 주요 소식
+/* 01 SUMMARY (v3, 2026-11-30): 오늘의 결론(헤드라인 + 4칸) · 신기술 확보 감지 · 분야별 건수 · 종류별 건수 ·
+   떠오르는 핵심시장 시그널 · 주목 기업 · 분야별 주요 소식(핵심 키워드별)
    날짜 하나만 고름 (기간 선택 없음). 그날 메일과 같은 범위(전날~당일)를 보여주고,
    결론은 매일 9시 작업이 DB(daily_summaries)에 저장해 둔 것을 읽음 — 화면에서는 Claude 를 부르지 않음 */
 (async function () {
@@ -19,19 +20,24 @@
   var titleEl = h('h1', { class: 'title' });
   var subEl = h('p', { class: 'sub' });
   var pastEl = h('p', { class: 'notice', hidden: true });
-  var concl = h('section', { class: 'card concl', 'aria-labelledby': 'concl-h' });
+  var concl = h('div');
+  var sense = h('div');
+  var conclCard = h('section', { class: 'card concl brief', 'aria-labelledby': 'concl-h' }, concl, h('hr', { class: 'brief-sep' }), sense);
   var tiles = h('section', { class: 'tiles', 'aria-label': '분야별 건수' });
   var kindTiles = h('section', { class: 'card', 'aria-labelledby': 'kinds-h' });
-  var sense = h('section', { class: 'card sense-card', 'aria-labelledby': 'sense-h' });
+  var signals = h('section', { class: 'card', 'aria-labelledby': 'sig-h' });
   var top = h('section', { class: 'card', 'aria-labelledby': 'top-h' });
   var news = h('section', { class: 'card', 'aria-labelledby': 'news-h' });
+  // 핵심 키워드 색 (보여 주는 순서와 상관없이 키워드마다 같은 색)
+  var KW_COLOR = { '웨어러블 심전도': 'kw-red', '연속혈당·당뇨': 'kw-orange', '디지털 치료기기': 'kw-green', '의료AI 진단 보조': 'kw-purple', '원격 모니터링': 'kw-blue' };
+  function kwClass(k, i) { return KW_COLOR[k] || ['kw-blue', 'kw-purple', 'kw-green', 'kw-orange', 'kw-red'][(i || 0) % 5]; }
   var bar = D.periodBar({ dayOnly: true, onChange: load });
   // 메일 리포트 전송 (관리자, ?send=1): 이 화면 그대로 + 위에 보내기 막대 (고른 날짜의 메일을 보냄)
   var sendBar = D.role === 'admin' && new URLSearchParams(location.search).get('send') === '1' ? D.mailSendBar() : null;
   D.set(main, sendBar,
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
       h('p', { class: 'sub' }, h('span', { class: 'greet-notice', text: '사내 전용 · 보기 전용 · 메일 수신자·발송 이력은 표시하지 않음' })), subEl, pastEl)),
-    bar, concl, sense, tiles, kindTiles, top, news);
+    bar, conclCard, tiles, kindTiles, signals, top, news);
   bar.start();
 
   function settle(p) { return p.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }); }
@@ -45,42 +51,30 @@
     subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
-    [concl, tiles, kindTiles, sense, top, news].forEach(function (el) { D.set(el, D.loading()); });
+    [concl, sense, tiles, kindTiles, signals, top, news].forEach(function (el) { D.set(el, D.loading()); });
 
     var res = await Promise.all([
       settle(D.rpc('dash_feed_counts', { p_from: feedFrom, p_to: d })),
-      settle(D.q(D.sb.from('daily_summaries').select('*').eq('kind', 'daily').gte('summary_date', single ? d : r.from)
-        .lte('summary_date', d).order('summary_date', { ascending: false }))),
+      settle(D.q(D.sb.from('daily_summaries').select('*').eq('kind', 'daily').eq('summary_date', d).maybeSingle())),
       settle(D.rpc('dash_company_scores', { p_as_of: d })),
       settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 })),
-      settle(D.rpc('dash_feed', { p_from: feedFrom, p_to: d, p_category: null, p_limit: 600 }))
+      settle(D.rpc('dash_market_signals', { p_date: d })),
+      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 3 }))
     ]);
-    drawConclusions(res[1], single, d, r);
+    var brief = res[1].ok ? D.briefOf(res[1].v) : null;
+    drawConclusions(res[1], brief, d, r);
+    drawSense(brief, res[3], d);
     drawTiles(res[0], res[2], '?per=range&from=' + feedFrom + '&to=' + d);
     drawKinds(res[0], 'per=range&from=' + feedFrom + '&to=' + d);
-    drawSense(res[3], d);
+    drawSignals(res[4], res[5], brief, d);
     drawTop(res[2]);
-    drawNews(res[4]);
+    drawNews(res[5], res[4]);
     if (res[0].ok) {
       var total = res[0].v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
       subEl.textContent += ' ' + D.num(total) + '건';
     }
   }
 
-  function refLinks(refs) {
-    if (!refs || !refs.length) return null;
-    return h('span', { class: 'refs' }, '근거:', refs.map(function (f) {
-      var label = (f.kind ? f.kind + ' · ' : '') + D.clean(f.title || '').slice(0, 40);
-      if (f.url) return h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: label });
-      if (f.company_id) return h('a', { href: D.companyHref(f.company_id), text: label });
-      return h('span', { text: label });
-    }));
-  }
-  function sentenceList(row) {
-    return h('ol', null, (row.conclusions || []).map(function (c, i) {
-      return h('li', null, h('span', { class: 'num', text: i + 1 }), h('span', null, D.rich(c.text), h('br'), refLinks(c.refs)));
-    }));
-  }
   /* 관리자: 수집이 끝난 뒤 '요약 만들기' (1단계: 규칙 방식, 비용 없음). 2단계에서 Claude API 로 바뀜 */
   function makeButton(d, row, range) {
     if (D.role !== 'admin' || row) return null; // 이미 결론이 있으면 버튼 없음 (바꾸려면 관리자 › 오늘의 결론 입력)
@@ -101,32 +95,23 @@
     } }, D.svg('M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9a7 7 0 0 0-12-3', 18), label);
     return h('span', { class: 'chips right' }, msg, btn);
   }
-  function drawConclusions(r, single, d, range) {
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'concl-h' }, h('span', { class: 'concl-pill', text: single ? '오늘의 결론' : '기간 동안의 결론 (날짜별)' })),
-      single ? D.badge('메일 본문 첫 단락', 'ok') : null,
-      h('span', { class: 'note', id: 'concl-how' }));
-    var mk = single && r.ok ? makeButton(d, r.v[0], range) : null;
+  function wd(s) { return '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()]; }
+  function drawConclusions(rr, brief, d, range) {
+    var row = rr.ok ? rr.v : null;
+    var m = row && row.model;
+    var how = m === 'claude-app' ? '담당자가 Claude 앱으로 정리' : m && m !== 'rule-based' ? 'Claude 가 정리' : row ? '규칙 방식 자동 정리 (Claude 결론을 입력하면 바뀜)' : '';
+    var head = h('div', { class: 'brief-head' }, h('h2', { id: 'concl-h', class: 'pill-h' }, h('span', { class: 'concl-pill', text: '오늘의 결론' })),
+      h('span', { class: 'note', text: d + ' (' + wd(d) + ') · 최근 7일(' + D.fmt(D.addDays(d, -6)) + '~' + D.fmt(d) + ') vs 직전 7일(' +
+        D.fmt(D.addDays(d, -13)) + '~' + D.fmt(D.addDays(d, -7)) + '), D*Find DB 기준' + (how ? ' · ' + how : '') + ' · 네이버 검색 기사 제외' }));
+    var mk = makeButton(d, row, range);
     if (mk) head.appendChild(mk);
-    if (!r.ok) { D.set(concl, head, D.fail(r.e)); return; }
-    var rows = r.v;
-    var m = rows[0] && rows[0].model;
-    var how = m === 'claude-app' ? '담당자가 Claude 앱으로 수집 결과를 정리해 입력 · 네이버 검색 기사는 약관에 따라 제외'
-      : m && m !== 'rule-based' ? 'Claude 가 수집 결과를 읽고 정리 · 네이버 검색 기사는 약관에 따라 제외'
-      : '기업마다 무슨 일이 있었고 발굴에 어떤 의미인지 규칙으로 정리 (중요한 순 최대 5개, 비용 없음 · 문장 요약은 2단계 Claude API)' + (D.role === 'admin' ? ' · 관리자 › 오늘의 결론 입력에서 바꿀 수 있음' : '');
-    head.querySelector('#concl-how').textContent = how;
-    if (!rows.length) {
-      D.set(concl, head, D.empty(single ? '이날 요약이 아직 없습니다. 수집이 끝난 뒤 관리자가 \'요약 만들기\'를 누르면 만들어집니다.' : '이 기간에 만들어진 요약이 없습니다.'));
+    if (!rr.ok) { D.set(concl, head, D.fail(rr.e)); return; }
+    if (row && row.status === 'failed') { D.set(concl, head, h('p', { class: 'notice error', text: '이날 요약을 만들지 못했습니다. 관리자 › 로그 관리 › Claude 요약에서 원인을 확인하세요.' })); return; }
+    if (!brief) {
+      D.set(concl, head, D.empty('이날 결론이 아직 없습니다.' + (D.role === 'admin' ? ' 관리자 › 오늘의 결론 입력에서 Claude 결론을 넣거나 \'요약 만들기\'를 누르세요.' : '')));
       return;
     }
-    if (single) {
-      var row = rows[0];
-      if (row.status === 'failed') D.set(concl, head, h('p', { class: 'notice error', text: '이날 요약을 만들지 못했습니다. 관리자 › 로그 관리 › Claude 요약에서 원인을 확인하세요.' }));
-      else D.set(concl, head, sentenceList(row));
-      return;
-    }
-    D.set(concl, head, rows.filter(function (x) { return x.status !== 'failed'; }).map(function (row) {
-      return h('div', { class: 'day-block' }, h('h3', { text: D.fmtLong(row.summary_date) }), sentenceList(row));
-    }));
+    D.set(concl, head, D.briefView(brief));
   }
 
   function drawTiles(rc, rs, q) {
@@ -163,31 +148,69 @@
     })));
   }
 
-  // 뉴스는 대시보드가 아닌 언론사 원문 (새 창), 나머지는 대시보드 정보 보기
-  function newsOrItem(f, text) {
-    return /^news:/.test(f.item_key || '') && f.url ? h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '언론사 원문 (새 창)', text: text })
-      : h('a', { href: D.itemHref(f.item_key), text: text });
-  }
-  function senseItem(f, cls) {
-    return h('div', { class: 'sense-item' }, D.badge(f.kind, cls),
-      f.company_name ? D.companyLink(f.company_id, f.company_name) : null,
-      newsOrItem(f, D.clean(f.title).slice(0, 60)),
-      h('span', { class: 'when', text: D.fmt(f.item_date) }));
-  }
-  function drawSense(r, d) {
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'sense-h', text: '신기술 확보 감지' }));
-    if (!r.ok) { D.set(sense, head, D.fail(r.e)); return; }
-    var sec = r.v.filter(function (f) { return SECURED.indexOf(f.kind) >= 0; });
-    var exp = r.v.filter(function (f) { return EXPECTED.indexOf(f.kind) >= 0; });
-    head.appendChild(h('span', { class: 'note', text: '최근 4주 (' + D.fmt(D.addDays(d, -27)) + ' ~ ' + D.fmt(d) + ') · 확보 ' + sec.length + '건 · 확보 기대 ' + exp.length + '건' }));
-    function col(cls, title, desc, list, badgeCls, page) {
-      return h('div', { class: 'sense-col ' + cls }, h('h3', null, title + ' ', h('span', { class: 'note', text: desc })),
-        list.length ? list.slice(0, 6).map(function (f) { return senseItem(f, badgeCls); }) : D.empty('없음'),
-        list.length > 6 ? h('a', { href: page + '?per=30', text: '전체 ' + list.length + '건 보기' }) : null);
+  // 신기술 확보 감지 (최근 4주): Claude 결론(tech_detection)이 있으면 그것, 없으면 DB 목록에서 기업마다 최신 1건
+  function drawSense(brief, r, d) {
+    var td = brief && brief.tech_detection;
+    var sec, exp;
+    if (td && ((td.secured || []).length || (td.expected || []).length)) {
+      sec = td.secured || []; exp = td.expected || [];
+    } else {
+      if (!r.ok) { D.set(sense, D.fail(r.e)); return; }
+      var pick = function (kinds) {
+        var seen = {};
+        return r.v.filter(function (f) {
+          if (kinds.indexOf(f.kind) < 0) return false;
+          var k = f.company_id ? 'c' + f.company_id : f.item_key;
+          if (seen[k]) return false;
+          seen[k] = 1; return true;
+        }).slice(0, 5).map(function (f) {
+          return { badge: f.kind, company: f.company_name, company_id: f.company_id, desc: D.clean(f.title).slice(0, 40),
+            date: D.fmt(f.item_date).replace(/\(.\)$/, ''), url: /^news:/.test(f.item_key) ? f.url : null, item_id: f.item_key };
+        });
+      };
+      sec = pick(SECURED); exp = pick(EXPECTED);
     }
-    D.set(sense, head, h('div', { class: 'sense' },
-      col('secured', '확보', '혁신의료기기 지정 · 평가 유예 · 신의료기술 · 허가', sec, 'k-secured', 'regulatory.html'),
-      col('expected', '확보 기대', '임상 승인 · 연구·R&D · 투자(뉴스·DART) · 공급계약 · 병원·임상 · 전시·해외', exp, 'k-expected', 'research.html')));
+    var head = h('div', { class: 'brief-head' }, h('h2', { id: 'sense-h', class: 'pill-h' }, h('span', { class: 'sense-pill', text: '신기술 확보 감지' }),
+      h('b', { text: ' 최근 4주 · 확보 ' + sec.length + '곳 · 확보 기대 ' + exp.length + '곳' })),
+      h('span', { class: 'note right', text: '기업명 클릭 → 기업 상세 · 전체 보기 → 기업 레이더' }));
+    function col(cls, title, desc, list, side) {
+      return h('div', { class: 'tech-col ' + cls }, h('h3', null, title, ' ', h('span', { class: 'note', text: desc })),
+        list.length ? list.map(function (x) { return D.techRow(x, side); }) : D.empty('없음'));
+    }
+    D.set(sense, head, h('div', { class: 'tech' },
+      col('secured', '확보', '혁신의료기기 지정 · 유예 대상 · 신의료기술 · 허가(국내·FDA)', sec, 'sec'),
+      col('expected', '확보 기대', '임상 승인 · R&D 선정 · 투자 · 병원 실증', exp, 'exp')));
+  }
+
+  // 떠오르는 핵심시장 시그널: 숫자는 DB(최근 7일 vs 직전 7일 기사 수), 한 줄 해석·주요 기업은 Claude 결론
+  function drawSignals(rs, rn, brief, d) {
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'sig-h', text: '떠오르는 핵심시장 시그널' }),
+      h('span', { class: 'note', text: '핵심 키워드 5개 · 최근 7일 vs 직전 7일 · 네이버 검색·칼럼·주가 기사 제외' }),
+      h('a', { class: 'right', href: 'market.html', text: '뉴스에서 보기 ›' }));
+    if (!rs.ok) { D.set(signals, head, D.fail(rs.e)); return; }
+    var by = {};
+    ((brief && brief.market_signals) || []).forEach(function (x) { by[x.keyword] = x; });
+    var firstNews = {};
+    if (rn.ok) rn.v.forEach(function (n) { if (!firstNews[n.keyword]) firstNews[n.keyword] = n; });
+    var list = rs.v.slice().sort(function (a, b) { return b.articles_now - a.articles_now || a.sort_order - b.sort_order; });
+    var max = Math.max.apply(null, list.map(function (x) { return x.articles_now; }).concat([1]));
+    var TR = { up: ['▲', 'up'], down: ['▼', 'down'], flat: ['■', 'flat'] };
+    var cols = list.map(function (x, i) {
+      var ai = by[x.keyword] || {}, tr = TR[x.trend] || TR.flat, cls = kwClass(x.keyword, x.sort_order);
+      var n0 = firstNews[x.keyword];
+      var comps = (ai.companies && ai.companies.length ? ai.companies : x.companies) || [];
+      return h('div', { class: 'sig ' + cls },
+        h('h3', { text: x.keyword }),
+        h('p', { class: 'sig-trend ' + tr[1] }, h('b', { text: tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
+        h('span', { class: 'meter small sig-bar' }, D.width(h('span', { class: 'b1' }), x.articles_now / max * 100)),
+        ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights))
+          : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', n0.url ? h('a', { href: n0.url, target: '_blank', rel: 'noopener noreferrer', text: D.clean(n0.title).slice(0, 50) }) : D.clean(n0.title).slice(0, 50))
+          : h('p', { class: 'sig-line note', text: '이번 주 새 소식은 없습니다.' }),
+        comps.length ? h('p', { class: 'note sig-co', text: comps.join(', ') }) : null);
+    });
+    var kws = (brief && brief.today_keywords) || [];
+    D.set(signals, head, h('div', { class: 'sigs' }, cols),
+      kws.length ? h('div', { class: 'today-kw' }, h('b', { text: '오늘의 키워드' }), kws.map(function (k) { return h('span', { class: 'kw-chip', text: k.charAt(0) === '#' ? k : '#' + k }); })) : null);
   }
 
   function drawTop(r) {
@@ -212,15 +235,31 @@
     return h('span', { class: 'delta-same', text: '–' });
   }
 
-  function drawNews(r) {
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }));
+  // 분야별 주요 소식: 핵심 키워드마다 최근 7일 많이 보도된 순 3건 (칼럼·주가 기사 제외), 두 단. 제목은 원문(새 창)
+  function drawNews(r, rs) {
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }),
+      h('span', { class: 'note', text: '최근 7일 · 핵심 키워드 5개 · 제목을 누르면 언론사 원문(새 창)' }),
+      h('a', { class: 'right', href: 'market.html', text: '뉴스 전체 ›' }));
     if (!r.ok) { D.set(news, head, D.fail(r.e)); return; }
-    var pick = [];
-    ['permit', 'market', 'research', 'disclosure'].forEach(function (c) {
-      var list = r.v.filter(function (f) { return f.category === c; });
-      list.sort(function (a, b) { return (b.company_id ? 1 : 0) - (a.company_id ? 1 : 0); });
-      pick = pick.concat(list.slice(0, 2));
+    if (!r.v.length) { D.set(news, head, D.empty('최근 7일 핵심 키워드 소식이 없습니다.')); return; }
+    // 키워드 순서 = 시그널과 같게 (이번 주 기사 많은 키워드부터)
+    var ord = {};
+    if (rs && rs.ok) rs.v.slice().sort(function (a, b) { return b.articles_now - a.articles_now || a.sort_order - b.sort_order; })
+      .forEach(function (x, i) { ord[x.keyword] = i; });
+    var list = r.v.map(function (n, i) { return [n, i]; }).sort(function (a, b) {
+      return ((ord[a[0].keyword] != null ? ord[a[0].keyword] : 99) - (ord[b[0].keyword] != null ? ord[b[0].keyword] : 99)) || a[1] - b[1];
+    }).map(function (x) { return x[0]; });
+    var rows = list.map(function (n) {
+      var t = D.clean(n.title) || '(제목 없음)';
+      var a = n.url ? h('a', { class: 'kn-title', href: n.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
+        : h('a', { class: 'kn-title', href: D.itemHref(n.item_key), text: t });
+      return h('div', { class: 'kn-row' },
+        h('span', { class: 'kn-kw ' + kwClass(n.keyword, n.sort_order), text: n.keyword }),
+        h('div', { class: 'kn-main' }, h('div', null, a, n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null),
+          h('span', { class: 'note', text: [n.company_name, n.source_label].filter(Boolean).join(' · ') })),
+        h('span', { class: 'when', text: D.fmt(n.item_date).replace(/\(.\)$/, '') }));
     });
-    D.set(news, head, pick.length ? pick.map(function (f) { return D.feedItem(f, { noDetail: true }); }) : D.empty());
+    var half = Math.ceil(rows.length / 2);
+    D.set(news, head, h('div', { class: 'kn' }, h('div', null, rows.slice(0, half)), h('div', null, rows.slice(half))));
   }
 })();
