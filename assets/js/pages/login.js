@@ -51,20 +51,20 @@
   // ---- 2) 첫 로그인: 새 비밀번호 정하기 ----
   function changeForm(oldPw) {
     var old = h('input', { class: 'input', type: 'password', id: 'pw-old', autocomplete: 'current-password', required: true });
-    var nw = h('input', { class: 'input', type: 'password', id: 'pw-new', autocomplete: 'new-password', required: true, minlength: 8 });
-    var nw2 = h('input', { class: 'input', type: 'password', id: 'pw-new2', autocomplete: 'new-password', required: true, minlength: 8 });
+    var nw = h('input', { class: 'input', type: 'password', id: 'pw-new', autocomplete: 'new-password', required: true, minlength: 7 });
+    var nw2 = h('input', { class: 'input', type: 'password', id: 'pw-new2', autocomplete: 'new-password', required: true, minlength: 7 });
     if (oldPw) old.value = oldPw;
     var btn = h('button', { type: 'submit', class: 'btn primary block', text: '비밀번호 바꾸고 시작하기' });
     msg.hidden = true;
     var form = h('form', { class: 'login-form', novalidate: true },
       oldPw ? null : h('label', { class: 'field', for: 'pw-old' }, '지금 비밀번호 (처음이면 이메일 @ 앞부분)', old),
-      h('label', { class: 'field', for: 'pw-new' }, '새 비밀번호 (8자 이상)', nw),
+      h('label', { class: 'field', for: 'pw-new' }, '새 비밀번호 (7자 이상 · 숫자·영문 상관없음)', nw),
       h('label', { class: 'field', for: 'pw-new2' }, '새 비밀번호 한 번 더', nw2),
       btn, msg,
       h('button', { type: 'button', class: 'btn small', text: '다른 계정으로 로그인', onclick: async function () { await D.sb.auth.signOut(); location.replace('login.html'); } }));
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
-      if (nw.value.length < 8) { show('새 비밀번호는 8자 이상으로 정해 주세요.', 'error'); nw.focus(); return; }
+      if (nw.value.length < 7) { show('새 비밀번호는 7자 이상으로 정해 주세요. (숫자·영문 상관없음)', 'error'); nw.focus(); return; }
       if (nw.value !== nw2.value) { show('새 비밀번호 두 칸이 서로 다릅니다.', 'error'); nw2.focus(); return; }
       btn.disabled = true; btn.textContent = '바꾸는 중…';
       try {
