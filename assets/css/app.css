@@ -1380,3 +1380,6 @@ mark.hl { background: linear-gradient(transparent 45%, #FFE066 45%); color: inhe
 tr.acc-row > td { background: var(--sunk); padding: 0 12px 12px; }
 tr.acc-row .acc-panel { margin-top: 0; }
 a.list-title[aria-expanded] { cursor: pointer; }
+/* 전체 보기: 분야 안 탭 (목록 카드 위쪽, 인허가·제도 화면의 탭과 같은 묶음) */
+#l-h { margin-top: 4px; }
+.card > .tabs.sub-tabs { margin: -4px 0 14px; flex-wrap: wrap; }
