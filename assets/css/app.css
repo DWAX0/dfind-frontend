@@ -1370,3 +1370,13 @@ mark.hl { background: linear-gradient(transparent 45%, #FFE066 45%); color: inhe
 .crawl-run-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .crawl-run-row .field { min-width: 240px; }
 .crawl-run.compact { border: 2px solid var(--accent); }
+/* 목록 펼쳐 보기 (아코디언) */
+.list-item .acc-arrow { display: inline-block; width: 1em; color: var(--muted); font-size: .85em; }
+.list-item.open { background: var(--sunk); border-radius: 10px; }
+.acc-panel { margin: 10px 0 4px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.item-inline .doc-body { max-height: 420px; overflow: auto; white-space: pre-wrap; }
+.item-inline h3 { font-size: .95rem; margin: 14px 0 6px; }
+.item-inline .chips { margin-top: 12px; }
+tr.acc-row > td { background: var(--sunk); padding: 0 12px 12px; }
+tr.acc-row .acc-panel { margin-top: 0; }
+a.list-title[aria-expanded] { cursor: pointer; }

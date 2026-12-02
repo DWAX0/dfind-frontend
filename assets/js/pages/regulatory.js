@@ -205,15 +205,19 @@
       h('thead', null, h('tr', null, ['날짜', '종류', '업체', '제목', '신규', ''].map(function (x, i) { return h('th', { scope: 'col', class: i === 5 ? 'w-star' : null, text: x }); }))),
       h('tbody', null, list.map(function (f) {
         var isNew = D.isNewItem(f);
-        return h('tr', { class: isNew ? 'is-new' : null },
+        // 제목을 누르면 그 줄 아래에 내용·항목·첨부를 펼침 (디지털의료기기 대장처럼)
+        var t = D.accTitle(f);
+        var tr = h('tr', { class: isNew ? 'is-new' : null },
           h('td', { class: 'nowrap num-cell-left', text: f.item_date ? md(f.item_date) + '(' + DAY[dow(f.item_date)] + ')' : '' }),
           h('td', null, D.catBadge('permit', f.kind)),
           h('td', { class: 'nowrap' }, D.companyLink(f.company_id, f.company_name) || h('span', { class: 'note', text: '–' })),
-          h('td', { class: 'wrap' }, D.titleLink(f), D.foundInside(f, st.q) ? D.badge('본문·첨부에서 찾음', 'warn') : null),
+          h('td', { class: 'wrap' }, t, D.foundInside(f, st.q) ? D.badge('본문·첨부에서 찾음', 'warn') : null),
           h('td', null, isNew ? D.badge('NEW', 'new') : null),
           h('td', { class: 'nowrap' }, D.favButton('item', f.item_key, D.clean(f.title), { small: true })));
+        D.accordionRow(f, t, tr, 6);
+        return tr;
       })))),
-      h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 원문으로 바로 · 자세한 내용은 업체를 눌러 기업 정보에서 · 신규 = 출처마다 마지막 수집 이후 새로 들어온 것' })];
+      h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 그 아래에 내용·첨부가 펼쳐짐 · 업체를 누르면 기업 정보 · 신규 = 출처마다 마지막 수집 이후 새로 들어온 것' })];
   }
 
   // ================= 디지털의료기기 정보방: 엑셀 대장을 표로 (기간과 상관없이 전체) =================

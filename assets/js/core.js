@@ -167,23 +167,87 @@
     return f.url ? D.h('a', { class: cls || 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
                  : D.h('a', { class: cls || 'list-title', href: D.itemHref(f.item_key), text: t });
   };
+  /* 목록 펼쳐 보기에 쓰는 그리기(item-detail.js)를 처음 필요할 때 불러옴 (core.js 와 같은 버전) */
+  var itemViewLoading = null;
+  D.needItemView = function () {
+    if (D.itemView) return Promise.resolve();
+    if (itemViewLoading) return itemViewLoading;
+    var me = document.querySelector('script[src*="assets/js/core.js"]');
+    var src = me ? me.getAttribute('src').replace('core.js', 'item-detail.js') : '../assets/js/item-detail.js';
+    itemViewLoading = new Promise(function (ok, bad) {
+      var sc = document.createElement('script');
+      sc.src = src; sc.onload = function () { ok(); }; sc.onerror = function () { itemViewLoading = null; bad(new Error('화면 파일을 불러오지 못했습니다')); };
+      document.head.appendChild(sc);
+    });
+    return itemViewLoading;
+  };
+  /* 목록 줄 펼치기 (디지털의료기기 대장처럼): 제목을 누르면 상세 화면으로 가지 않고 그 줄 아래에 내용·항목·첨부를 펼침
+     뉴스는 지금처럼 언론사 원문(새 창) */
+  /* 표 줄 펼치기: 제목을 누르면 그 줄 바로 아래에 한 줄(칸 전체)을 끼워 내용을 펼침 (인허가·전체 보기 표) */
+  D.accordionRow = function (f, titleEl, tr, cols) {
+    if (/^news:/.test(f.item_key || '')) return;
+    var holder = D.h('tr', { class: 'acc-row', hidden: true });
+    var td = D.h('td', { colspan: String(cols) });
+    holder.appendChild(td);
+    var panel = accordion(f, titleEl, tr, function (open) {
+      if (!holder.parentNode && tr.parentNode) tr.parentNode.insertBefore(holder, tr.nextSibling);
+      holder.hidden = !open;
+    });
+    td.appendChild(panel);
+    panel.hidden = false;
+  };
+  D.accTitle = function (f, cls) {
+    return D.h('a', { class: cls || 'list-title', href: D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
+  };
+  function accordion(f, titleEl, row, onToggle) {
+    var panel = D.h('div', { class: 'acc-panel', hidden: true });
+    var loaded = false;
+    var open = false;
+    var arrow = D.h('span', { class: 'acc-arrow', 'aria-hidden': 'true', text: '▸' });
+    titleEl.insertBefore(arrow, titleEl.firstChild);
+    titleEl.setAttribute('role', 'button');
+    titleEl.setAttribute('aria-expanded', 'false');
+    titleEl.title = '눌러서 내용 펼치기';
+    titleEl.addEventListener('click', async function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;  // 새 탭으로 열기는 그대로 (상세 화면)
+      e.preventDefault();
+      open = !open;
+      if (onToggle) onToggle(open); else panel.hidden = !open;
+      row.classList.toggle('open', open);
+      titleEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+      arrow.textContent = open ? '▾' : '▸';
+      if (!open || loaded) return;
+      loaded = true;
+      D.set(panel, D.loading());
+      try {
+        var res = await Promise.all([D.rpc('dash_item', { p_key: f.item_key }), D.needItemView()]);
+        D.set(panel, res[0] ? D.itemView(f.item_key, res[0], { inline: true }) : D.empty('정보를 찾을 수 없습니다.'));
+      } catch (err) { loaded = false; D.set(panel, D.fail(err)); }
+    });
+    return panel;
+  }
   D.feedItem = function (f, opts) {
     var o = opts || {};
+    var isNewsKey = /^news:/.test(f.item_key || '');
     // compact (분야별 최신 정보): 새 소식이 있다는 것만 한 줄로, 제목은 원문으로 바로. 자세한 내용은 기업 정보에서
     if (o.compact) {
-      return D.h('div', { class: 'list-item compact' },
+      var ct = o.href ? D.h('a', { class: 'list-title', href: o.href, text: D.clean(f.title) || '(제목 없음)' })
+        : isNewsKey ? D.titleLink(f) : D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
+      var crow = D.h('div', { class: 'list-item compact' },
         D.h('div', { class: 'list-meta' }, D.catBadge(f.category, f.kind), D.isNewItem(f) ? D.badge('NEW', 'new') : null,
-          o.href ? D.h('a', { class: 'list-title', href: o.href, text: D.clean(f.title) || '(제목 없음)' }) : D.titleLink(f), D.companyLink(f.company_id, f.company_name),
+          ct, D.companyLink(f.company_id, f.company_name),
           D.h('span', { class: 'note', text: [D.fmt(f.item_date), f.source_label].filter(Boolean).join(' · ') }),
           o.noStar ? null : D.favButton('item', f.item_key, D.clean(f.title), { small: true, right: true })));
+      if (!o.href && !isNewsKey && !o.noAccordion) crow.appendChild(accordion(f, ct, crow));
+      return crow;
     }
     // 제목 → 대시보드 안 자세히 보기 (뉴스는 언론사 원문으로 바로, 새 창), 옆에 원본 보기 · 첨부는 원본 사이트에서 바로 받기
     var isNews = /^news:/.test(f.item_key || '') && f.url;
     var isReg = D.isRegKey(f.item_key);
     var title = isNews ? D.h('a', { class: 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '언론사 원문 (새 창)', text: D.clean(f.title) || '(제목 없음)' })
-      : D.h('a', { class: 'list-title', href: isReg ? D.regHref(f.item_key, f.company_id) : D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
+      : D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: D.clean(f.title) || '(제목 없음)' });
     var files = (o.files || []).filter(function (x) { return x.download_url; });
-    return D.h('div', { class: 'list-item' },
+    var row = D.h('div', { class: 'list-item' },
       D.h('div', { class: 'list-meta' },
         D.catBadge(f.category, f.kind),
         D.isNewItem(f) ? D.badge('NEW', 'new') : null,
@@ -194,8 +258,9 @@
       f.detail && !o.noDetail ? D.h('span', { class: 'list-detail', text: D.clean(f.detail).slice(0, 220) }) : null,
       files.length ? D.h('span', { class: 'list-files' }, files.map(function (x) { return D.fileLink(x); })) : null,
       isNews ? null : isReg ? D.h('span', { class: 'list-links' }, D.h('a', { href: D.regHref(f.item_key, f.company_id), text: '허가 제품 보기' }))
-      : D.h('span', { class: 'list-links' }, D.h('a', { href: D.itemHref(f.item_key), text: '내용 보기' }),
-        f.url ? D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기' }) : null));
+      : f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기' })) : null);
+    if (!isNewsKey && !o.noAccordion) row.appendChild(accordion(f, title, row));
+    return row;
   };
   /* 첨부 '원본 내려받기' (원본 사이트 주소) */
   D.fileLink = function (x) {

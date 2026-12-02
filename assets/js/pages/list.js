@@ -92,13 +92,16 @@
       rows.length ? h('div', { class: 'table-wrap' }, h('table', { class: 'grid list-table' },
         h('thead', null, h('tr', null, ['날짜', '종류', '기업', '제목', '출처', ''].map(function (t, i) { return h('th', { scope: 'col', class: ['w-date', 'w-kind', 'w-co', null, 'w-pub', 'w-star'][i], text: t }); }))),
         h('tbody', null, rows.map(function (f) {
-          return h('tr', null,
+          var t = titleLink(f);
+          var tr = h('tr', null,
             h('td', { class: 'nowrap', text: f.item_date || '-' }),
             h('td', null, D.catBadge(f.category, f.kind)),
             h('td', null, f.company_name ? D.companyLink(f.company_id, f.company_name) : h('span', { class: 'note', text: '-' })),
-            h('td', { class: 'wrap' }, titleLink(f), D.isNewItem(f) ? D.badge('NEW', 'new') : null),
+            h('td', { class: 'wrap' }, t, D.isNewItem(f) ? D.badge('NEW', 'new') : null),
             h('td', { class: 'nowrap', text: f.source_label || '-' }),
             h('td', null, D.favButton('item', f.item_key, D.clean(f.title), { small: true })));
+          D.accordionRow(f, t, tr, 6);  // 뉴스 말고는 제목을 누르면 그 줄 아래에 펼침
+          return tr;
         })))) : D.empty(st.q ? '"' + st.q + '" 이(가) 들어간 정보가 없습니다.' : '정보가 없습니다.'),
       pager(total));
   }
