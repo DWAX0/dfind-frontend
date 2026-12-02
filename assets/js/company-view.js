@@ -256,22 +256,7 @@
   }
 
   // ---- 탭 내용 ----
-  function innovationCards(list) {
-    if (!list.length) return D.empty('혁신의료기기 지정 정보가 없습니다.');
-    return h('div', { class: 'innov-grid' }, list.map(function (r) {
-      var inner = [
-        h('div', { class: 'innov-img' }, r.image_path ? D.storageImg(r.image_path, (r.item_name || r.product_code || '') + ' 대표 그림') : h('span', { class: 'innov-noimg', text: '그림 준비 중' })),
-        h('div', { class: 'innov-body' },
-          h('div', { class: 'innov-meta' }, D.badge(r.designation_number || '지정', 'star'), h('span', { text: r.designation_date || '' }),
-            D.isNew(r.collected_at, 'emedi') ? D.badge('NEW', 'new') : null),
-          h('b', { class: 'innov-name', text: r.item_name || r.product_code || '(품목명 없음)' }),
-          r.item_name && r.product_code ? h('span', { class: 'note', text: '품목 코드 ' + r.product_code }) : null,
-          r.product_summary ? h('p', { class: 'innov-sum', text: r.product_summary }) : null,
-          r.source_url ? h('span', { class: 'innov-go', text: '원문 보기 ↗' }) : null)
-      ];
-      return r.source_url ? h('a', { class: 'innov-card', href: r.source_url, target: '_blank', rel: 'noopener noreferrer' }, inner) : h('div', { class: 'innov-card' }, inner);
-    }));
-  }
+  function innovationCards(list) { return D.innovationCards(list); }  // 카드 모양은 core.js (인허가·제도 탭과 같이 씀)
   /* 오른쪽 패널: 여러 건이면 한 장씩 넘겨 보기 */
   function innovationSlider(list) {
     if (list.length <= 1) return innovationCards(list);

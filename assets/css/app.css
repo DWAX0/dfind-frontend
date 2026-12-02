@@ -1383,3 +1383,8 @@ a.list-title[aria-expanded] { cursor: pointer; }
 /* 전체 보기: 분야 안 탭 (목록 카드 위쪽, 인허가·제도 화면의 탭과 같은 묶음) */
 #l-h { margin-top: 4px; }
 .card > .tabs.sub-tabs { margin: -4px 0 14px; flex-wrap: wrap; }
+/* 혁신의료기기 카드: 기업명 줄 (인허가·제도 탭) */
+.innov-co { font-size: .92rem; margin: 2px 0 2px; }
+.innov-co a { font-weight: 700; color: var(--accent-ink); }
+.innov-panel > .note { margin: 0 0 12px; }
+.innov-panel > .btn.more { display: block; margin: 14px auto 0; }

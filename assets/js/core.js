@@ -167,6 +167,27 @@
     return f.url ? D.h('a', { class: cls || 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
                  : D.h('a', { class: cls || 'list-title', href: D.itemHref(f.item_key), text: t });
   };
+  /* 혁신의료기기 지정 카드 (기업 정보 › 혁신의료기기 · 인허가·제도 › 혁신의료기기 지정 탭이 같이 씀)
+     대표 그림 · 지정번호 · 지정일 · NEW · 품목명 · 품목 코드 · 요약 · 원문 보기 (+ o.company 이면 기업명 → 기업 정보) */
+  D.innovationCards = function (list, o) {
+    o = o || {};
+    var h = D.h;
+    if (!list.length) return D.empty(o.emptyText || '혁신의료기기 지정 정보가 없습니다.');
+    return h('div', { class: 'innov-grid' }, list.map(function (r) {
+      return h('div', { class: 'innov-card' },
+        h('div', { class: 'innov-img' }, r.image_path ? D.storageImg(r.image_path, (r.item_name || r.product_code || '') + ' 대표 그림') : h('span', { class: 'innov-noimg', text: '그림 준비 중' })),
+        h('div', { class: 'innov-body' },
+          h('div', { class: 'innov-meta' }, D.badge(r.designation_number || '지정', 'star'), h('span', { text: r.designation_date || '' }),
+            D.isNew(r.collected_at, 'emedi') ? D.badge('NEW', 'new') : null),
+          o.company && r.company_name ? h('div', { class: 'innov-co' }, r.company_id ? D.companyLink(r.company_id, r.company_name) : h('b', { text: r.company_name })) : null,
+          h('b', { class: 'innov-name', text: r.item_name || r.product_code || '(품목명 없음)' }),
+          r.item_name && r.product_code ? h('span', { class: 'note', text: '품목 코드 ' + r.product_code }) : null,
+          r.product_summary ? h('p', { class: 'innov-sum', text: r.product_summary }) : null,
+          r.source_url ? h('a', { class: 'innov-go', href: r.source_url, target: '_blank', rel: 'noopener noreferrer', text: '원문 보기 ↗' })
+            : r.source_label ? h('span', { class: 'note', text: '출처: ' + r.source_label }) : null));
+    }));
+  };
+
   /* 목록 펼쳐 보기에 쓰는 그리기(item-detail.js)를 처음 필요할 때 불러옴 (core.js 와 같은 버전) */
   var itemViewLoading = null;
   D.needItemView = function () {

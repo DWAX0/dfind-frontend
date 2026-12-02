@@ -150,6 +150,7 @@
           t[1], h('span', { class: 'badge gray', text: t[2] }));
       }));
     if (st.group === 'board') { D.set(table, boardPanel()); return; }
+    if (st.group === 'innov') { D.set(table, innovPanel()); return; }
     var list = rows.filter(function (f) { return (st.group === 'all' || groupOf(f.kind) === st.group) && (!st.onlyNew || D.isNewItem(f)); });
     if (!isAll() || st.q) { D.set(table, st.q ? [h('p', { class: 'notice' }, '"' + st.q + '" 이(가) 들어간 인허가·제도 소식 ' + list.length + '건 (기간과 관계없이). ',
       h('button', { type: 'button', class: 'link-btn', text: '검색 지우고 이번 주로', onclick: function () { q.value = ''; st.q = ''; bd.q = ''; setWeek(thisMon); } })), feedTable(list)] : feedTable(list)); return; }
@@ -218,6 +219,28 @@
         return tr;
       })))),
       h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 그 아래에 내용·첨부가 펼쳐짐 · 업체를 누르면 기업 정보 · 신규 = 출처마다 마지막 수집 이후 새로 들어온 것' })];
+  }
+
+  // ================= 혁신의료기기 지정: 기업 정보와 같은 카드 + 기업명 (기간과 상관없이 전체, 최신 지정순) =================
+  var inv = { rows: null, q: null, shown: 24 };
+  function innovPanel() {
+    var box = h('div', { class: 'innov-panel' });
+    var q = st.q || '';
+    function draw() {
+      var list = inv.rows || [];
+      var inPeriod = list.filter(function (r) { return r.designation_date && r.designation_date >= st.from && r.designation_date <= st.to; }).length;
+      D.set(box,
+        h('p', { class: 'note', text: (q ? '"' + q + '" 이(가) 들어간 지정 ' : '혁신의료기기 지정 전체 ') + list.length + '건 · 최신 지정순 · 기간과 상관없이 모두 (고른 기간 안 지정 ' + inPeriod + '건)' +
+          ' · 기업명을 누르면 기업 정보 · 출처: 이머디 혁신의료기기 지정 현황 (+ 식약처 공고에만 있는 지정)' }),
+        D.innovationCards(list.slice(0, inv.shown), { company: true, emptyText: q ? '"' + q + '" 이(가) 들어간 혁신의료기기 지정이 없습니다.' : '혁신의료기기 지정 정보가 없습니다.' }),
+        list.length > inv.shown ? h('button', { type: 'button', class: 'btn more', text: '24건 더 보기 (' + inv.shown + ' / ' + list.length + ')',
+          onclick: function () { inv.shown += 24; draw(); } }) : null);
+    }
+    if (inv.rows && inv.q === q) { draw(); return box; }
+    D.set(box, D.loading());
+    D.rpc('dash_innovations', { p_query: q || null }).then(function (rows) { inv.rows = rows; inv.q = q; inv.shown = 24; draw(); },
+      function (e) { D.set(box, D.fail(e)); });
+    return box;
   }
 
   // ================= 디지털의료기기 정보방: 엑셀 대장을 표로 (기간과 상관없이 전체) =================
