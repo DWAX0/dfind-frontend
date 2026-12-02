@@ -1391,3 +1391,4 @@ a.list-title[aria-expanded] { cursor: pointer; }
 .innov-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .innov-head .note { margin: 0; flex: 1; }
 #l-h + .note, .card > .innov-grid { margin-top: 4px; }
+.kn-row .kn-topic { flex: none; width: 112px; text-align: center; text-decoration: none; }

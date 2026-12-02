@@ -59,7 +59,8 @@
       settle(D.rpc('dash_company_scores', { p_as_of: d })),
       settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 })),
       settle(D.rpc('dash_market_signals', { p_date: d })),
-      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 }))  // 근거 보기는 6건, 주요 소식은 3건
+      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 })),  // 시그널 근거 보기
+      settle(D.rpc('dash_summary_news', { p_from: feedFrom, p_to: d }))  // 분야별 주요 소식 (뉴스 탭 분류, 숫자 칸과 같은 기간)
     ]);
     var brief = res[1].ok ? D.briefOf(res[1].v) : null;
     drawConclusions(res[1], brief, d, r);
@@ -67,7 +68,7 @@
     drawTiles(res[0], '?per=range&from=' + feedFrom + '&to=' + d);
     drawSignals(res[4], res[5], brief, d);
     drawTop(res[2]);
-    drawNews(res[5], res[4]);
+    drawNews(res[6], feedFrom, d);
     if (res[0].ok) {
       var total = res[0].v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
       subEl.textContent += ' ' + D.num(total) + '건';
@@ -254,29 +255,23 @@
   }
 
   // 분야별 주요 소식: 핵심 키워드마다 최근 7일 많이 보도된 순 3건 (칼럼·주가 기사 제외), 두 단. 제목은 원문(새 창)
-  function drawNews(r, rs) {
+  // 분야별 주요 소식 (2026-12-02): 뉴스 탭과 같은 기사·같은 분류 (핵심 키워드와는 따로)
+  //   분류 순서 = 뉴스 탭 칸 순서, 분류 안은 최신순, 0건 분류는 안 보임. 같은 기사 묶음은 1건(외 N건)
+  //   경쟁사·파트너사만 언론사 우선순위 높은 순으로 언론사당 3건·모두 10건 (DB summary_news_raw). 칼럼·사설·주가 기사는 뺌
+  function drawNews(r, from, to) {
+    var q = '?per=range&from=' + from + '&to=' + to;
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }),
-      h('span', { class: 'note', text: '최근 7일 · 핵심 키워드 5개 · 제목을 누르면 언론사 원문(새 창)' }),
-      h('a', { class: 'right', href: 'market.html', text: '뉴스 전체 ›' }));
+      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 탭 분류 · 경쟁사·파트너사는 주요 언론사 10건 · 제목을 누르면 언론사 원문(새 창)' }),
+      h('a', { class: 'right', href: 'market.html' + q, text: '뉴스 전체 ›' }));
     if (!r.ok) { D.set(news, head, D.fail(r.e)); return; }
-    if (!r.v.length) { D.set(news, head, D.empty('최근 7일 핵심 키워드 소식이 없습니다.')); return; }
-    // 키워드 순서 = 시그널과 같게 (이번 주 기사 많은 키워드부터)
-    var ord = {};
-    if (rs && rs.ok) rs.v.slice().sort(function (a, b) { return b.articles_now - a.articles_now || a.sort_order - b.sort_order; })
-      .forEach(function (x, i) { ord[x.keyword] = i; });
-    var per = {};
-    var list = r.v.filter(function (n) { per[n.keyword] = (per[n.keyword] || 0) + 1; return per[n.keyword] <= 3; })
-      .map(function (n, i) { return [n, i]; }).sort(function (a, b) {
-      return ((ord[a[0].keyword] != null ? ord[a[0].keyword] : 99) - (ord[b[0].keyword] != null ? ord[b[0].keyword] : 99)) || a[1] - b[1];
-    }).map(function (x) { return x[0]; });
-    var rows = list.map(function (n) {
+    if (!r.v.length) { D.set(news, head, D.empty('이 기간에 수집된 뉴스가 없습니다.')); return; }
+    var rows = r.v.map(function (n) {
       var t = D.clean(n.title) || '(제목 없음)';
       var at = D.briefHref(n.item_key, n.url, n.company_id) || {};
       at.class = 'kn-title'; at.text = t;
-      var a = h('a', at);
       return h('div', { class: 'kn-row' },
-        h('span', { class: 'kn-kw ' + kwClass(n.keyword, n.sort_order), text: n.keyword }),
-        h('div', { class: 'kn-main' }, h('div', null, a, n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null),
+        h('a', { class: 'kw kw-topic kn-topic', href: 'market.html' + q + '&kind=' + encodeURIComponent(n.kind), title: '뉴스 탭에서 ' + n.kind + ' 보기', text: n.kind }),
+        h('div', { class: 'kn-main' }, h('div', null, h('a', at), n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null),
           h('span', { class: 'note', text: [n.company_name, n.source_label].filter(Boolean).join(' · ') })),
         h('span', { class: 'when', text: D.fmt(n.item_date).replace(/\(.\)$/, '') }));
     });
