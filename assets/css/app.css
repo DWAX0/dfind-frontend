@@ -1392,3 +1392,6 @@ a.list-title[aria-expanded] { cursor: pointer; }
 .innov-head .note { margin: 0; flex: 1; }
 #l-h + .note, .card > .innov-grid { margin-top: 4px; }
 .kn-row .kn-topic { flex: none; width: 112px; text-align: center; text-decoration: none; }
+/* 분야별 주요 소식: 분류 묶음 · 더보기 */
+.kn-block { margin-bottom: 10px; }
+.kn-block .kn-more { margin: 8px 0 4px 122px; }

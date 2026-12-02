@@ -256,26 +256,42 @@
 
   // 분야별 주요 소식: 핵심 키워드마다 최근 7일 많이 보도된 순 3건 (칼럼·주가 기사 제외), 두 단. 제목은 원문(새 창)
   // 분야별 주요 소식 (2026-12-02): 뉴스 탭과 같은 기사·같은 분류 (핵심 키워드와는 따로)
-  //   분류 순서 = 뉴스 탭 칸 순서, 분류 안은 최신순, 0건 분류는 안 보임. 같은 기사 묶음은 1건(외 N건)
-  //   경쟁사·파트너사만 언론사 우선순위 높은 순으로 언론사당 3건·모두 10건 (DB summary_news_raw). 칼럼·사설·주가 기사는 뺌
+  //   언론사 우선순위에 있는 매체 기사만. 분류(뉴스 탭 칸 순서)마다 5건 + [더보기]. 분류 안은 최신순, 0건 분류는 안 보임
+  //   같은 기사 묶음은 1건(외 N건). 경쟁사·파트너사는 언론사당 3건·모두 10건 (DB summary_news_raw). 칼럼·사설·주가 기사는 뺌
+  var NEWS_PER = 5;
+  var newsOpen = {};
   function drawNews(r, from, to) {
     var q = '?per=range&from=' + from + '&to=' + to;
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }),
-      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 탭 분류 · 경쟁사·파트너사는 주요 언론사 10건 · 제목을 누르면 언론사 원문(새 창)' }),
+      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 탭 분류 · 우선순위 언론사 기사만 · 분류마다 5건 · 제목을 누르면 언론사 원문(새 창)' }),
       h('a', { class: 'right', href: 'market.html' + q, text: '뉴스 전체 ›' }));
     if (!r.ok) { D.set(news, head, D.fail(r.e)); return; }
-    if (!r.v.length) { D.set(news, head, D.empty('이 기간에 수집된 뉴스가 없습니다.')); return; }
-    var rows = r.v.map(function (n) {
-      var t = D.clean(n.title) || '(제목 없음)';
+    if (!r.v.length) { D.set(news, head, D.empty('이 기간에 우선순위 언론사의 뉴스가 없습니다.')); return; }
+    function row(n) {
       var at = D.briefHref(n.item_key, n.url, n.company_id) || {};
-      at.class = 'kn-title'; at.text = t;
+      at.class = 'kn-title'; at.text = D.clean(n.title) || '(제목 없음)';
       return h('div', { class: 'kn-row' },
         h('a', { class: 'kw kw-topic kn-topic', href: 'market.html' + q + '&kind=' + encodeURIComponent(n.kind), title: '뉴스 탭에서 ' + n.kind + ' 보기', text: n.kind }),
         h('div', { class: 'kn-main' }, h('div', null, h('a', at), n.cluster_size > 1 ? h('span', { class: 'kn-dup', text: ' 외 ' + (n.cluster_size - 1) + '건' }) : null),
           h('span', { class: 'note', text: [n.company_name, n.source_label].filter(Boolean).join(' · ') })),
         h('span', { class: 'when', text: D.fmt(n.item_date).replace(/\(.\)$/, '') }));
+    }
+    var order = [], by = {};
+    r.v.forEach(function (n) { if (!by[n.kind]) { by[n.kind] = []; order.push(n.kind); } by[n.kind].push(n); });
+    var blocks = order.map(function (k) {
+      var list = by[k], box = h('div', { class: 'kn-block' });
+      function draw() {
+        var open = !!newsOpen[k];
+        D.set(box, (open ? list : list.slice(0, NEWS_PER)).map(row),
+          list.length > NEWS_PER ? h('button', { type: 'button', class: 'btn small kn-more', 'aria-expanded': open ? 'true' : 'false',
+            text: open ? k + ' 접기' : k + ' 더보기 (+' + (list.length - NEWS_PER) + ')', onclick: function () { newsOpen[k] = !open; draw(); } }) : null);
+      }
+      draw();
+      return box;
     });
-    var half = Math.ceil(rows.length / 2);
-    D.set(news, head, h('div', { class: 'kn' }, h('div', null, rows.slice(0, half)), h('div', null, rows.slice(half))));
+    // 두 단: 분류 묶음을 왼쪽·오른쪽에 번갈아 (뉴스 탭 칸 순서 유지)
+    var left = [], right = [];
+    blocks.forEach(function (b, i) { (i % 2 ? right : left).push(b); });
+    D.set(news, head, h('div', { class: 'kn' }, h('div', null, left), h('div', null, right)));
   }
 })();
