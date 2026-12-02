@@ -124,8 +124,25 @@
       nums.map(function (n) { return btn(n); }), btn(st.page + 1, '다음 ›', st.page === pages), btn(pages, '끝 »', st.page === pages),
       h('span', { class: 'note', text: st.page + ' / ' + D.num(pages) + '쪽' }));
   }
+  // 인허가·제도 › 혁신의료기기 지정 탭: 인허가·제도 화면·기업 정보와 같은 카드 (+ 기업명). 검색어·시작일·끝일로 거름
+  async function loadInnov() {
+    var rows;
+    try { rows = await D.rpc('dash_innovations', { p_query: st.q || null }); } catch (e) { D.set(listBox, subTabs, D.fail(e)); return; }
+    rows = rows.filter(function (r) { return (!st.from || (r.designation_date && r.designation_date >= st.from)) && (!st.to || (r.designation_date && r.designation_date <= st.to)); });
+    var shown = 24;
+    function draw() {
+      D.set(listBox, subTabs,
+        h('div', { class: 'card-head' }, h('h2', { id: 'l-h', text: '혁신의료기기 지정' }),
+          h('span', { class: 'note', text: '모두 ' + D.num(rows.length) + '건 · 최신 지정순 · 기업명을 누르면 기업 정보' })),
+        D.innovationCards(rows.slice(0, shown), { company: true, emptyText: st.q ? '"' + st.q + '" 이(가) 들어간 혁신의료기기 지정이 없습니다.' : '조건에 맞는 혁신의료기기 지정이 없습니다.' }),
+        rows.length > shown ? h('button', { type: 'button', class: 'btn more', text: '24건 더 보기 (' + shown + ' / ' + rows.length + ')',
+          onclick: function () { shown += 24; draw(); } }) : null);
+    }
+    draw();
+  }
   async function load() {
     D.set(listBox, subTabs, D.loading());
+    if (cat === 'permit' && st.tab === 'innov' && !st.kind) { loadInnov(); return; }
     var rows;
     try {
       var kinds = kindsOfTab(st.tab);

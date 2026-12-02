@@ -1388,3 +1388,6 @@ a.list-title[aria-expanded] { cursor: pointer; }
 .innov-co a { font-weight: 700; color: var(--accent-ink); }
 .innov-panel > .note { margin: 0 0 12px; }
 .innov-panel > .btn.more { display: block; margin: 14px auto 0; }
+.innov-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.innov-head .note { margin: 0; flex: 1; }
+#l-h + .note, .card > .innov-grid { margin-top: 4px; }

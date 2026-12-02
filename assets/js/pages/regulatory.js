@@ -221,18 +221,29 @@
       h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 그 아래에 내용·첨부가 펼쳐짐 · 업체를 누르면 기업 정보 · 신규 = 출처마다 마지막 수집 이후 새로 들어온 것' })];
   }
 
-  // ================= 혁신의료기기 지정: 기업 정보와 같은 카드 + 기업명 (기간과 상관없이 전체, 최신 지정순) =================
-  var inv = { rows: null, q: null, shown: 24 };
+  // ================= 혁신의료기기 지정: 기업 정보와 같은 카드 + 기업명 =================
+  //   기본은 고른 주·기간의 지정만 (탭 건수와 같음). [전체 지정 보기]로 기간과 상관없이 모두. 검색어가 있으면 기간과 상관없이 찾음
+  var inv = { rows: null, q: null, shown: 24, all: false };
   function innovPanel() {
     var box = h('div', { class: 'innov-panel' });
     var q = st.q || '';
     function draw() {
-      var list = inv.rows || [];
-      var inPeriod = list.filter(function (r) { return r.designation_date && r.designation_date >= st.from && r.designation_date <= st.to; }).length;
+      var rows = inv.rows || [];
+      var all = inv.all || !!q || isAll();
+      var list = all ? rows : rows.filter(function (r) { return r.designation_date && r.designation_date >= st.from && r.designation_date <= st.to; });
+      var latest = rows.filter(function (r) { return r.designation_date; })[0];
+      var label = q ? '"' + q + '" 이(가) 들어간 지정 ' + list.length + '건 (기간과 상관없이)'
+        : all ? '혁신의료기기 지정 전체 ' + list.length + '건 · 최신 지정순'
+        : D.fmt(st.from) + ' ~ ' + D.fmt(st.to) + ' 지정 ' + list.length + '건';
       D.set(box,
-        h('p', { class: 'note', text: (q ? '"' + q + '" 이(가) 들어간 지정 ' : '혁신의료기기 지정 전체 ') + list.length + '건 · 최신 지정순 · 기간과 상관없이 모두 (고른 기간 안 지정 ' + inPeriod + '건)' +
-          ' · 기업명을 누르면 기업 정보 · 출처: 이머디 혁신의료기기 지정 현황 (+ 식약처 공고에만 있는 지정)' }),
-        D.innovationCards(list.slice(0, inv.shown), { company: true, emptyText: q ? '"' + q + '" 이(가) 들어간 혁신의료기기 지정이 없습니다.' : '혁신의료기기 지정 정보가 없습니다.' }),
+        h('div', { class: 'innov-head' },
+          h('p', { class: 'note', text: label + ' · 기업명을 누르면 기업 정보 · 출처: 이머디 혁신의료기기 지정 현황 (+ 식약처 공고에만 있는 지정)' }),
+          q || isAll() ? null : h('button', { type: 'button', class: 'btn small', 'aria-pressed': inv.all ? 'true' : 'false',
+            text: inv.all ? '고른 기간만 보기' : '전체 지정 보기 (' + rows.length + '건)', onclick: function () { inv.all = !inv.all; inv.shown = 24; draw(); } })),
+        !list.length && !all && latest
+          ? h('p', { class: 'notice info', text: '이 기간에는 새로 지정된 혁신의료기기가 없습니다. 가장 최근 지정: ' + D.fmt(latest.designation_date) + ' ' +
+              (latest.designation_number || '') + ' ' + (latest.company_name || '') + ' (전체 지정 보기로 모두 볼 수 있습니다)' })
+          : D.innovationCards(list.slice(0, inv.shown), { company: true, emptyText: q ? '"' + q + '" 이(가) 들어간 혁신의료기기 지정이 없습니다.' : '혁신의료기기 지정 정보가 없습니다.' }),
         list.length > inv.shown ? h('button', { type: 'button', class: 'btn more', text: '24건 더 보기 (' + inv.shown + ' / ' + list.length + ')',
           onclick: function () { inv.shown += 24; draw(); } }) : null);
     }
