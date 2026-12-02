@@ -12,15 +12,23 @@
   function say(text, kind) { msg.hidden = false; msg.className = 'notice ' + (kind || 'info'); msg.textContent = text; }
   function input(id, type, ph) { return h('input', { class: 'input', id: id, type: type || 'text', placeholder: ph || '' }); }
   var fName = input('r-name', 'text', '홍길동'), fEmail = input('r-email', 'email', 'name@회사.com'), fDept = input('r-dept', 'text', '사업개발팀');
+  var TYPE = { to: '받는 사람', cc: '참조' };
+  function typeSelect(v, label) {
+    return h('select', { class: 'input', 'aria-label': label || '구분' }, ['to', 'cc'].map(function (k) {
+      return h('option', { value: k, selected: v === k, text: TYPE[k] + (k === 'to' ? ' (To)' : ' (Cc)') });
+    }));
+  }
+  var fType = typeSelect('to'); fType.id = 'r-type';
   var fDaily = h('input', { type: 'checkbox', id: 'r-daily', checked: true }), fWeekly = h('input', { type: 'checkbox', id: 'r-weekly' });
 
   D.set(main, 
-    D.header('메일 수신자 관리', '요약 메일을 받을 사람을 정합니다. 받는 사람 수 · 자동 발송 시각 · 마지막 발송은 메일 리포트 화면 위에서, 시험 발송은 위쪽 메일 아이콘에서', { admin: true }),
+    D.header('메일 수신자 관리', '요약 메일을 받을 사람을 정합니다. 리포트는 한 통으로 가며 받는 사람(To)·참조(Cc)로 나뉩니다. 받는 사람 수 · 자동 발송 시각 · 마지막 발송은 메일 리포트 화면 위에서, 시험 발송은 위쪽 메일 아이콘에서', { admin: true }),
     msg,
     h('section', { class: 'card', 'aria-labelledby': 'add-h' }, h('h2', { id: 'add-h', text: '받는 사람 추가' }),
       h('div', { class: 'tiles' },
         h('label', { class: 'field', for: 'r-name' }, '이름', fName), h('label', { class: 'field', for: 'r-email' }, '이메일', fEmail),
         h('label', { class: 'field', for: 'r-dept' }, '부서', fDept),
+        h('label', { class: 'field', for: 'r-type' }, '구분', fType),
         h('fieldset', { class: 'field' }, h('legend', { text: '받을 메일' }),
           h('label', { class: 'check', for: 'r-daily' }, fDaily, '매일 요약'), h('label', { class: 'check', for: 'r-weekly' }, fWeekly, '주간 요약'))),
       h('button', { type: 'button', class: 'btn primary', text: '추가', onclick: addOne })),
@@ -42,7 +50,7 @@
     if (!rows.length) { D.set(listBox, D.empty('아직 받는 사람이 없습니다. 위에서 추가해 주세요.')); return; }
     var body = h('tbody', null, rows.map(function (r) { return st.edit === r.recipient_id ? editRow(r) : viewRow(r); }));
     D.set(listBox, h('div', { class: 'table-wrap' }, h('table', { class: 'grid' },
-      h('thead', null, h('tr', null, ['이름 · 부서', '이메일', '받을 메일', '받기', '관리'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
+      h('thead', null, h('tr', null, ['이름 · 부서', '이메일', '구분', '받을 메일', '받기', '관리'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
       body)));
   }
   function kinds(r) { return [r.receive_daily ? '매일' : null, r.receive_weekly ? '주간' : null].filter(Boolean).join(' · ') || '없음'; }
@@ -50,7 +58,9 @@
     var del = st.del === r.recipient_id;
     return h('tr', null,
       h('td', null, h('b', { text: r.name }), r.department ? h('span', { class: 'list-meta', text: r.department }) : null),
-      h('td', { text: r.email }), h('td', { text: kinds(r) }),
+      h('td', { text: r.email }),
+      h('td', null, h('span', { class: 'badge ' + (r.recipient_type === 'cc' ? 'cat-disclosure' : 'cat-permit'), text: TYPE[r.recipient_type] || TYPE.to })),
+      h('td', { text: kinds(r) }),
       h('td', null, h('button', { type: 'button', class: 'btn small' + (r.is_active ? ' on' : ''), 'aria-pressed': r.is_active ? 'true' : 'false',
         text: r.is_active ? '받는 중' : '중지됨', onclick: function () { save(r.recipient_id, { is_active: !r.is_active }, r.is_active ? '중지했습니다' : '다시 받도록 했습니다'); } })),
       h('td', null, h('span', { class: 'chips' },
@@ -62,12 +72,13 @@
   function editRow(r) {
     var n = h('input', { class: 'input', value: r.name, 'aria-label': '이름' }), d = h('input', { class: 'input', value: r.department || '', 'aria-label': '부서' });
     var e = h('input', { class: 'input', type: 'email', value: r.email, 'aria-label': '이메일' });
+    var ty = typeSelect(r.recipient_type || 'to');
     var cd = h('input', { type: 'checkbox', checked: r.receive_daily }), cw = h('input', { type: 'checkbox', checked: r.receive_weekly });
-    return h('tr', null, h('td', null, n, d), h('td', null, e),
+    return h('tr', null, h('td', null, n, d), h('td', null, e), h('td', null, ty),
       h('td', null, h('label', { class: 'check' }, cd, '매일'), h('label', { class: 'check' }, cw, '주간')), h('td'),
       h('td', null, h('span', { class: 'chips' },
         h('button', { type: 'button', class: 'btn small primary', text: '저장', onclick: function () {
-          save(r.recipient_id, { name: n.value.trim(), department: d.value.trim() || null, email: e.value.trim(), receive_daily: cd.checked, receive_weekly: cw.checked }, '저장했습니다');
+          save(r.recipient_id, { name: n.value.trim(), department: d.value.trim() || null, email: e.value.trim(), recipient_type: ty.value, receive_daily: cd.checked, receive_weekly: cw.checked }, '저장했습니다');
         } }),
         h('button', { type: 'button', class: 'btn small', text: '취소', onclick: function () { st.edit = null; draw(); } }))));
   }
@@ -86,12 +97,12 @@
     catch (e) { say('삭제하지 못했습니다: ' + errText(e), 'error'); }
   }
   async function addOne() {
-    var row = { name: fName.value.trim(), email: fEmail.value.trim(), department: fDept.value.trim() || null,
+    var row = { name: fName.value.trim(), email: fEmail.value.trim(), department: fDept.value.trim() || null, recipient_type: fType.value,
       receive_daily: fDaily.checked, receive_weekly: fWeekly.checked };
     if (!row.name || !row.email) { say('이름과 이메일을 입력해 주세요.', 'error'); return; }
     try {
       await D.q(D.sb.from('mail_recipients').insert(row));
-      fName.value = ''; fEmail.value = ''; fDept.value = '';
+      fName.value = ''; fEmail.value = ''; fDept.value = ''; fType.value = 'to';
       say(row.name + ' 님을 추가했습니다'); await load();
     } catch (e) { say('추가하지 못했습니다: ' + errText(e), 'error'); }
   }
