@@ -167,6 +167,18 @@
     return f.url ? D.h('a', { class: cls || 'list-title', href: f.url, target: '_blank', rel: 'noopener noreferrer', title: '원문 (새 창)', text: t })
                  : D.h('a', { class: cls || 'list-title', href: D.itemHref(f.item_key), text: t });
   };
+  /* Storage 그림 (로그인한 사람만 받을 수 있어 받아서 blob 주소로 보여 줌). 기업 정보·인허가·제도·전체 보기가 같이 씀 */
+  var imgCache = {};
+  D.storageImg = function (path, alt) {
+    var img = D.h('img', { alt: alt || '', class: 'thumb', loading: 'lazy' });
+    if (!path) return img;
+    (imgCache[path] = imgCache[path] || D.sb.storage.from('attachments').download(path).then(function (r) {
+      if (r.error) throw r.error;
+      return URL.createObjectURL(r.data);
+    })).then(function (u) { img.src = u; }, function (e) { console.error(e); img.classList.add('broken'); });
+    return img;
+  };
+
   /* 혁신의료기기 지정 카드 (기업 정보 › 혁신의료기기 · 인허가·제도 › 혁신의료기기 지정 탭이 같이 씀)
      대표 그림 · 지정번호 · 지정일 · NEW · 품목명 · 품목 코드 · 요약 · 원문 보기 (+ o.company 이면 기업명 → 기업 정보) */
   D.innovationCards = function (list, o) {

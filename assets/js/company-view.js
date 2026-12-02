@@ -13,17 +13,7 @@
     ['선행 신호', 's_signal', 25, 'signal', 'b3'], ['웨어러블 적합', 's_wear', 15, 'wear', 'b4']];
   var NECA = ['평가 유예', '신의료기술 평가', '혁신의료기술 평가'];
 
-  /* Storage 그림 (로그인한 사람만 받을 수 있어 받아서 blob 주소로 보여 줌) */
-  var imgCache = {};
-  D.storageImg = function (path, alt) {
-    var img = h('img', { alt: alt || '', class: 'thumb', loading: 'lazy' });
-    if (!path) return img;
-    (imgCache[path] = imgCache[path] || D.sb.storage.from('attachments').download(path).then(function (r) {
-      if (r.error) throw r.error;
-      return URL.createObjectURL(r.data);
-    })).then(function (u) { img.src = u; }, function (e) { console.error(e); img.classList.add('broken'); });
-    return img;
-  };
+  // Storage 그림(D.storageImg)은 core.js 로 옮김 (인허가·제도·전체 보기의 혁신의료기기 카드도 씀)
 
   /* ---- 조기 발굴 점수: 평가 기준 · 기업별 항목 점수와 근거 (기업 레이더 · 기업 정보에서 같이 씀) ----
      evidence: { pipeline:{innovation,neca,registrations}, stage:{age}, signal:{trial,innovation,registration}, wear:{...}, details:{…} } */
