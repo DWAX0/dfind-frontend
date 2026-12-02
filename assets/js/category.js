@@ -199,9 +199,9 @@
     // 왼쪽: 주차별 건수 (인허가·제도와 같은 모양, 누르면 그 주)
     var weekRow = h('div', { class: 'wk-row', role: 'group', 'aria-label': '주차 (이번 주부터 지난 8주)' });
     var weekRows = null;
-    var body = [panel.el, tiles, listCard];
+    // 안내 글(파란 상자)·같은 기사 묶기 규칙은 오른쪽 칸 맨 위에 (왼쪽 주차별 건수와 위쪽을 맞춤)
+    var body = [o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.groupable ? D.dupRules() : null, panel.el, tiles, listCard];
     D.set(main, D.header(o.title, o.sub, { dot: 'dot-' + (o.dot || o.category), right: h('div', { class: 'group' }, right, allLink) }),
-      o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.groupable ? D.dupRules() : null,
       h('div', { class: 'reg-layout' },
         h('aside', { class: 'card wk-side', 'aria-labelledby': 'wk-side-h' }, h('h2', { id: 'wk-side-h', class: 'wk-side-h', text: '주차별 건수' }),
           h('p', { class: 'note', text: '이번 주부터 지난 주 순 · NEW = 새로 들어온 것' + (o.groupable ? ' · 같은 기사는 1건' : '') }), weekRow),
@@ -286,3 +286,22 @@
     return el;
   };
 })();
+
+/* 12월 업데이트 예정 안내 (지금 화면은 숨기고 안내로 대체. 수집은 뒤에서 계속 됨)
+   o: { page, title, sub, dot, items: [[이름, 설명, 출처 배지]], note } */
+D.comingPage = async function (o) {
+  var main = await D.boot(o.page);
+  if (!main) return;
+  var h = D.h;
+  D.set(main, D.header(o.title, o.sub, { dot: 'dot-' + (o.dot || o.page) }),
+    h('section', { class: 'card coming', 'aria-labelledby': 'coming-h' },
+      h('span', { class: 'coming-badge', text: '12월 업데이트 예정' }),
+      h('h2', { id: 'coming-h', text: o.title + ' 화면을 새로 준비하고 있습니다' }),
+      h('p', { class: 'coming-lead', text: '12월 중 아래 정보를 모아 새 화면으로 열 예정입니다. 그동안 관련 소식은 SUMMARY 와 뉴스에서 볼 수 있습니다.' }),
+      h('ul', { class: 'coming-list' }, o.items.map(function (x) {
+        return h('li', null, h('div', { class: 'coming-name' }, h('b', { text: x[0] }), x[2] ? h('span', { class: 'coming-src', text: x[2] }) : null),
+          h('p', { text: x[1] }));
+      })),
+      o.note ? h('p', { class: 'note', text: o.note }) : null,
+      h('div', { class: 'chips' }, h('a', { class: 'btn primary', href: 'index.html', text: 'SUMMARY 보기' }), h('a', { class: 'btn', href: 'market.html', text: '뉴스 보기' }))));
+};

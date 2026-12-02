@@ -1,10 +1,11 @@
-/* 06 연구·과제: 임상시험 승인 · 임상시험 승인 정보공개 (뉴스는 '뉴스' 메뉴에서 따로 봄. 논문·NTIS 는 수집 준비 중) */
-D.categoryPage({
-  page: 'research', category: 'research', title: '연구·과제', defaultPer: '30',
-  sub: '임상시험 승인으로 기술 단계를 봅니다 (승인일 기준)',
-  notice: '임상시험은 이머디에서 매일 수집합니다. R&D 과제(NTIS)와 학술 논문(PubMed) 수집은 준비 중입니다. R&D·논문 관련 기사는 뉴스 메뉴에 있습니다.',
-  only: function (f) { return !/^news:/.test(f.item_key); },
-  kinds: ['임상시험 승인', '임상시험 승인 정보공개'],
-  kindNotes: { '임상시험 승인': '이머디 · 키워드 맞는 것만', '임상시험 승인 정보공개': '이머디 게시판' },
-  searchHint: '기업·제품·제목·첨부 내용', emptyText: '이 기간에 연구·과제 소식이 없습니다.'
+/* 06 연구·과제: 12월 업데이트 예정 안내 (예전 화면은 숨김. 임상시험 수집은 뒤에서 계속 됨)
+   예전 화면으로 되돌리려면 git 이력의 이 파일(D.categoryPage 설정)을 다시 쓰면 됨 */
+D.comingPage({
+  page: 'research', title: '연구·과제', dot: 'research',
+  sub: '임상시험 · 국가 R&D 과제 · 학술 논문으로 기술 단계를 봅니다',
+  items: [
+    ['임상시험 정보', '이머디 기반 국내외 임상시험 데이터', '이머디'],
+    ['R&D 과제', 'NTIS 기반 국가 연구개발 과제 정보', 'NTIS'],
+    ['학술 논문', 'PubMed 기반 의학·바이오 분야 학술 논문 정보', 'PubMed']
+  ]
 });

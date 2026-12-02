@@ -1356,3 +1356,17 @@ mark.hl { background: linear-gradient(transparent 45%, #FFE066 45%); color: inhe
 .ev-list { list-style: none; padding: 0; margin: 10px 0; }
 .ev-list li { padding: 9px 0; border-bottom: 1px solid var(--line2); }
 .ev-list li a { font-weight: 700; color: var(--ink); }
+/* 12월 업데이트 예정 안내 */
+.card.coming { padding: 40px 44px; text-align: left; }
+.coming-badge { display: inline-block; background: var(--accent); color: #fff; font-weight: 700; font-size: .85rem; border-radius: 999px; padding: 3px 12px; }
+.card.coming h2 { font-size: 1.5rem; margin: 14px 0 6px; }
+.coming-lead { color: var(--ink2); margin: 0 0 20px; }
+.coming-list { list-style: none; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.coming-list li { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: var(--sunk); }
+.coming-name { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
+.coming-src { font-size: .75rem; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: var(--card); }
+.coming-list p { margin: 6px 0 0; color: var(--ink2); }
+/* 지금 수집 실행 */
+.crawl-run-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.crawl-run-row .field { min-width: 240px; }
+.crawl-run.compact { border: 2px solid var(--accent); }

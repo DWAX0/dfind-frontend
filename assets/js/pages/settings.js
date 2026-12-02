@@ -13,11 +13,21 @@
   var panel = h('section', { class: 'card', role: 'tabpanel' });
   function say(text, kind) { msg.hidden = false; msg.className = 'notice ' + (kind || 'info'); msg.textContent = text; }
   function err(e) { return (e && e.message) || String(e); }
+  // 키워드·언론사를 바꾸면: 다음 예약 수집부터 반영되지만, 지난 글에도 적용하려면 지금 다시 수집하도록 안내
+  var nudgeBox = h('div');
+  var nudged = null;
+  function nudge(kind) {
+    if (nudged === kind) return;
+    nudged = kind;
+    D.set(nudgeBox, D.crawlRunCard(kind === 'feed'
+      ? { title: '언론사를 바꿨습니다 · 뉴스 지금 수집할까요?', note: '다음 예약 수집(하루 4번)부터 자동으로 반영됩니다. 바로 보려면 지금 실행하세요', source: 'news', back: 0, compact: true }
+      : { title: '키워드를 바꿨습니다 · 지금 다시 수집할까요?', note: '새 키워드는 다음 예약 수집부터 반영됩니다. 이미 지나간 글에도 적용하려면 최근 30일을 다시 보세요', source: 'all', back: 30, compact: true }));
+  }
 
   D.set(main, USERS_PAGE
     ? D.header('사용자 관리', '대시보드 사용자 추가 · 이름 · 권한 · 비밀번호 초기화', { admin: true })
-    : D.header('기준 정보 관리', '수집 키워드, 뉴스 분류, 뉴스를 가져올 언론사를 관리합니다. 바꾼 내용은 다음 수집부터 반영됩니다.', { admin: true }),
-    USERS_PAGE ? null : tabs, msg, panel);
+    : D.header('기준 정보 관리', '수집 키워드, 뉴스 분류, 뉴스를 가져올 언론사를 관리합니다. 바꾼 내용은 다음 수집부터 반영되고, 바로 적용하려면 안내에 따라 지금 수집을 실행합니다.', { admin: true }),
+    USERS_PAGE ? null : tabs, msg, nudgeBox, panel);
 
   var TABS = USERS_PAGE ? [['user', '사용자·권한', drawUsers]]
     : [['kw', '키워드', drawKeywords], ['topic', '뉴스 분류', drawTopics], ['feed', '언론사 RSS', drawFeeds], ['pub', '언론사 이름', drawPublishers],
@@ -53,7 +63,7 @@
     var chipBox = h('div', { class: 'chips', role: 'group', 'aria-label': '종류' });
     async function add() {
       if (!term.value.trim()) { say('키워드를 입력해 주세요.', 'error'); return; }
-      try { await D.q(D.sb.from('keywords').insert({ term: term.value.trim(), keyword_category: cat.value })); say('"' + term.value.trim() + '" 을(를) 추가했습니다. 수집 대상에 배정해야 검색·거름에 쓰입니다.'); drawKeywords(); }
+      try { await D.q(D.sb.from('keywords').insert({ term: term.value.trim(), keyword_category: cat.value })); say('"' + term.value.trim() + '" 을(를) 추가했습니다. 수집 대상에 배정해야 검색·거름에 쓰입니다.'); nudge('kw'); drawKeywords(); }
       catch (e) { say('추가하지 못했습니다: ' + (/keywords_term_uk|duplicate/.test(err(e)) ? '이미 있는 키워드입니다.' : err(e)), 'error'); }
     }
     function drawChips() {
@@ -83,14 +93,14 @@
             onkeydown: async function (e) {
               if (e.key === 'Escape') { kwState.adding = null; drawList(); return; }
               if (e.key !== 'Enter' || !sIn.value.trim()) return;
-              try { await D.q(D.sb.from('keyword_synonyms').insert({ keyword_id: k.keyword_id, synonym: sIn.value.trim(), synonym_type: 'variant' })); kwState.adding = k.keyword_id; say('"' + sIn.value.trim() + '" 을(를) 추가했습니다'); drawKeywords(); }
+              try { await D.q(D.sb.from('keyword_synonyms').insert({ keyword_id: k.keyword_id, synonym: sIn.value.trim(), synonym_type: 'variant' })); kwState.adding = k.keyword_id; say('"' + sIn.value.trim() + '" 을(를) 추가했습니다'); nudge('kw'); drawKeywords(); }
               catch (er) { say('추가하지 못했습니다: ' + (/duplicate|uk/.test(err(er)) ? '이미 있는 말입니다.' : err(er)), 'error'); }
             } });
           return h('tr', { class: k.is_active ? null : 'off' },
             h('td', null, h('b', { class: 'kw-term', text: k.term }), h('span', { class: 'badge cat-' + CATC[k.keyword_category], text: CAT[k.keyword_category] || k.keyword_category })),
             h('td', null, h('span', { class: 'syn-chips' }, mine.map(function (x) {
               return h('span', { class: 'syn' }, x.synonym, h('button', { type: 'button', class: 'syn-x', 'aria-label': x.synonym + ' 삭제', title: '삭제', text: '×', onclick: async function () {
-                try { await D.q(D.sb.from('keyword_synonyms').delete().eq('synonym_id', x.synonym_id)); say('"' + x.synonym + '" 을(를) 뺐습니다'); drawKeywords(); }
+                try { await D.q(D.sb.from('keyword_synonyms').delete().eq('synonym_id', x.synonym_id)); say('"' + x.synonym + '" 을(를) 뺐습니다'); nudge('kw'); drawKeywords(); }
                 catch (er) { say('삭제하지 못했습니다: ' + err(er), 'error'); }
               } }));
             }), adding ? sIn : h('button', { type: 'button', class: 'syn-add', text: '+ 추가', onclick: function () { kwState.adding = k.keyword_id; drawList(); } }))),
@@ -99,7 +109,7 @@
             }), uses.length > 4 ? h('span', { class: 'note', text: '+' + (uses.length - 4) }) : null) : h('span', { class: 'note', text: '배정 없음' })),
             h('td', null, h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': k.is_active ? 'true' : 'false', 'aria-label': k.term + ' 사용',
               onclick: async function () {
-                try { await D.q(D.sb.from('keywords').update({ is_active: !k.is_active }).eq('keyword_id', k.keyword_id)); drawKeywords(); }
+                try { await D.q(D.sb.from('keywords').update({ is_active: !k.is_active }).eq('keyword_id', k.keyword_id)); nudge('kw'); drawKeywords(); }
                 catch (er) { say('바꾸지 못했습니다: ' + err(er), 'error'); }
               } }, h('span', { class: 'knob' }))));
         })))), h('p', { class: 'note', text: list.length + '개 · 비슷한 말은 × 로 빼고, + 추가 로 넣습니다. 쓰는 곳 = 수집 대상 배정 (검색: 출처에 검색어로 보냄 · 거름: 수집 뒤 이 말이 있는 것만 저장 · 제외: 이 말이 있으면 버림)' }));
@@ -134,7 +144,7 @@
       if (!name.value.trim() || !/^https:\/\//.test(url.value.trim())) { say('언론사 이름과 https:// 로 시작하는 RSS 주소를 입력해 주세요.', 'error'); return; }
       try {
         await D.q(D.sb.from('news_feeds').insert({ publisher_name: name.value.trim(), feed_url: url.value.trim(), homepage_url: home.value.trim() || null }));
-        say('추가했습니다. 다음 뉴스 수집부터 가져옵니다.'); drawFeeds();
+        say('추가했습니다. 다음 뉴스 수집부터 가져옵니다.'); nudge('feed'); drawFeeds();
       } catch (e) { say('추가하지 못했습니다: ' + (/feed_url_uk|duplicate/.test(err(e)) ? '이미 등록된 주소입니다.' : err(e)), 'error'); }
     }
     function draw() {
@@ -148,7 +158,7 @@
             l && !ok && l.error_message ? h('span', { class: 'list-meta', text: l.error_message.slice(0, 80) }) : null),
           h('td', null, h('button', { type: 'button', class: 'btn small' + (f.is_active ? ' on' : ''), 'aria-pressed': f.is_active ? 'true' : 'false',
             text: f.is_active ? '사용' : '멈춤', onclick: async function () {
-              try { await D.q(D.sb.from('news_feeds').update({ is_active: !f.is_active }).eq('feed_id', f.feed_id)); drawFeeds(); }
+              try { await D.q(D.sb.from('news_feeds').update({ is_active: !f.is_active }).eq('feed_id', f.feed_id)); nudge('feed'); drawFeeds(); }
               catch (e) { say('바꾸지 못했습니다: ' + err(e), 'error'); }
             } })),
           h('td', null, del === f.feed_id

@@ -507,6 +507,56 @@
     return box;
   };
 
+  /* 관리자: 출처를 골라 지금 수집 실행 (수집 현황 · 기준 정보에서 키워드를 바꾼 뒤)
+     GitHub 작업을 깨움 (admin_run_crawl). '전체 출처' = 출처마다 하나씩 요청 · '매일 수집' = 평소 매일 수집과 같음
+     o: { title, note, source: 기본 출처, back: 기본 다시 볼 기간(0=자동, 7, 30), compact } */
+  var CRAWL_SRC = [['all', '전체 출처 (출처마다 하나씩)'], ['daily', '매일 수집 전부 (식약처·이머디·NECA·DART·나라장터)'],
+    ['mfds_api', '식약처 API (품목 허가)'], ['mfds', '식약처 사이트 (보도자료·공지)'], ['emedi', '이머디 (혁신·디지털·임상)'],
+    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)']];
+  var CRAWL_ALL = ['mfds_api', 'mfds', 'emedi', 'neca', 'dart', 'g2b', 'news'];
+  D.crawlRunCard = function (o) {
+    o = o || {};
+    var h = D.h;
+    var src = h('select', { class: 'input', id: 'cr-src', 'aria-label': '수집할 출처' },
+      CRAWL_SRC.map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === (o.source || 'daily') }); }));
+    var back = h('select', { class: 'input', id: 'cr-back', 'aria-label': '다시 볼 기간' },
+      [['0', '마지막 수집 이후만 (보통)'], ['7', '최근 7일 다시 보기'], ['30', '최근 30일 다시 보기']].map(function (x) {
+        return h('option', { value: x[0], text: x[1], selected: String(o.back || 0) === x[0] });
+      }));
+    var msg = h('p', { class: 'note', role: 'status' });
+    var btn = h('button', { type: 'button', class: 'btn primary', text: '지금 수집 실행' });
+    function sync() { back.disabled = src.value === 'daily'; if (back.disabled) back.value = '0'; }
+    src.addEventListener('change', sync); sync();
+    btn.onclick = async function () {
+      var list = src.value === 'all' ? CRAWL_ALL : [src.value];
+      var days = Number(back.value), from = days ? D.addDays(D.today(), -days) : null;
+      var label = src.options[src.selectedIndex].text;
+      if (!window.confirm(label + ' 수집을 지금 실행할까요?' + (from ? '\n(' + D.fmtLong(from) + '부터 다시 봄)' : '') +
+          '\n\nGitHub Actions 시간을 출처마다 2~5분 씁니다.')) return;
+      btn.disabled = true; msg.textContent = '요청하는 중…';
+      var ok = 0, sent = 0, fails = [];
+      for (var i = 0; i < list.length; i++) {
+        try {
+          var r = await D.rpc('admin_run_crawl', { p_source: list[i], p_date_from: from, p_full_scan: false });
+          ok++; if (r && r.dispatched) sent++;
+        } catch (e) { fails.push(list[i] + ': ' + ((e && e.message) || e)); }
+      }
+      btn.disabled = false;
+      msg.textContent = (sent ? '수집을 요청했습니다 (' + sent + '개). 2~5분 뒤 수집 현황에 회차가 생깁니다.'
+          : ok ? 'GitHub 연결(Supabase Vault 의 github_dispatch_token · github_repo)이 없어 요청을 보내지 못했습니다. GitHub › Actions › crawl-manual 에서 직접 실행하세요.'
+          : '') + (fails.length ? ' 실패: ' + fails.join(' / ') : '');
+      if (o.onDone) o.onDone();
+    };
+    return h('section', { class: 'card crawl-run' + (o.compact ? ' compact' : ''), 'aria-labelledby': 'cr-h' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'cr-h', text: o.title || '지금 수집 실행' }),
+        h('span', { class: 'note', text: o.note || '예약 시각을 기다리지 않고 바로 모읍니다 (관리자)' })),
+      h('div', { class: 'crawl-run-row' },
+        h('label', { class: 'field', for: 'cr-src' }, '출처', src),
+        h('label', { class: 'field', for: 'cr-back' }, '다시 볼 기간', back), btn),
+      h('p', { class: 'note', text: '보통은 "마지막 수집 이후만"이면 됩니다. 키워드를 새로 넣었거나 바꿨다면 "최근 30일 다시 보기"로 지난 글에도 새 키워드를 적용하세요. 같은 출처는 3분에 한 번만 요청됩니다.' }),
+      msg);
+  };
+
   /* 메일 리포트 전송 = SUMMARY 화면 그대로 (메일에 들어가는 결론·주목 기업·소식을 화면 그대로 확인) + 위에 보내기 막대 */
   function openMailDialog() { location.href = D.root + 'index.html?send=1'; }
   D.mailSendBar = function () {
