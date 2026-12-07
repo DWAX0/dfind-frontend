@@ -657,7 +657,9 @@
 
   /* 메일 리포트 전송 = SUMMARY 화면 그대로 (메일에 들어가는 결론·주목 기업·소식을 화면 그대로 확인) + 위에 보내기 막대 */
   function openMailDialog() { location.href = D.root + 'index.html?send=1'; }
-  D.mailSendBar = function () {
+  /* 메일 보내기 칸. o.inline = 메일 리포트 화면 안(닫기 없이, SUMMARY 미리보기 링크), 기본 = SUMMARY 위 (?send=1) */
+  D.mailSendBar = function (o) {
+    o = o || {};
     var day = D.today();
     var dayEl = D.h('b'), nEl = D.h('b', { text: '…' });
     var msg = D.h('span', { role: 'status', class: 'note' });
@@ -685,14 +687,18 @@
           : '요청을 남겼습니다. 바로 보내려면 GitHub › Actions › mail-send › Run workflow 를 누르세요 (값은 비워 두면 요청을 처리).';
       } catch (e) { msg.textContent = '요청하지 못했습니다: ' + (e.message || e); }
       drawHistory();
+      if (o.onSent) setTimeout(o.onSent, 90000);  // 1~2분 뒤 결과(마지막 발송·목록) 다시 읽기
     }
     D.q(D.sb.from('mail_recipients').select('recipient_id').eq('is_active', true).eq('receive_daily', true))
       .then(function (rows) { nEl.textContent = rows.length + '명'; all.disabled = !rows.length; }, function () { nEl.textContent = '–'; });
     drawHistory();
     var el = D.h('section', { class: 'card mail-send', 'aria-labelledby': 'mail-send-h' },
-      D.h('div', { class: 'card-head' }, D.h('h2', { id: 'mail-send-h', text: '메일 리포트 전송' }),
-        D.h('span', { class: 'note', text: '아래 SUMMARY 화면이 그대로 메일 내용입니다 (결론 · 주목 기업 · 분야별 소식, 네이버 검색 기사 제외)' }),
-        D.h('a', { class: 'btn small right', href: D.root + 'index.html', text: '닫기' })),
+      D.h('div', { class: 'card-head' }, D.h('h2', { id: 'mail-send-h', text: o.inline ? '메일 보내기' : '메일 리포트 전송' }),
+        o.inline
+          ? D.h('span', { class: 'note' }, '메일 내용 = 오늘 SUMMARY 화면 (네이버 검색 기사 제외) · ',
+              D.h('a', { href: D.root + 'index.html?send=1', text: '메일 내용 미리보기 →' }))
+          : D.h('span', { class: 'note', text: '아래 SUMMARY 화면이 그대로 메일 내용입니다 (결론 · 주목 기업 · 분야별 소식, 네이버 검색 기사 제외)' }),
+        o.inline ? null : D.h('a', { class: 'btn small right', href: D.root + 'index.html', text: '닫기' })),
       D.h('div', { class: 'mail-send-row' },
         D.h('div', { class: 'mail-fact' }, D.h('span', { class: 'note', text: '보내는 날' }), dayEl),
         D.h('div', { class: 'mail-fact' }, D.h('span', { class: 'note', text: '받는 사람' }), nEl, D.h('a', { href: D.root + 'admin-recipients.html', text: '수신자 관리' })),

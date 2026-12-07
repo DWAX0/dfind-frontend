@@ -1,4 +1,4 @@
-/* 메일 리포트 (기획안 07): 보낸 요약 메일 목록 — 날짜 · 신규 · 받는 사람 · 상태 · 메일 본문 [보기]
+/* 메일 리포트 (기획안 07): (관리자) 메일 보내기 · 보낸 요약 메일 목록 — 날짜 · 신규 · 받는 사람 · 상태 · 메일 본문 [보기]
    월 단위로 이동. [보기] 누르면 그날 보낸 메일 내용을 창으로. (지금 단계는 메일만, PPT·Word 없음) */
 (async function () {
   'use strict';
@@ -17,6 +17,7 @@
       h('button', { type: 'button', class: 'btn small', text: '다음 달 ▶', onclick: function () { move(1); } })) }),
     // 관리자: 발송 요약 (받는 사람 · 자동 발송 시각 · 마지막 발송) — 메일 수신자 화면에서 옮김
     D.role === 'admin' ? adminOverview() : null,
+    D.role === 'admin' ? D.mailSendBar({ inline: true, onSent: function () { load(); } }) : null,
     card);
 
   function adminOverview() {
