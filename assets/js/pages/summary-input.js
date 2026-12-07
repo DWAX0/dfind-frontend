@@ -30,8 +30,10 @@
       h('div', { class: 'card-head' }, h('h2', { text: '① Claude 에 붙여넣을 글 복사' }), countNote),
       h('p', { class: 'note', text: '요청문(시스템 프롬프트 v3)과 최근 7일 소식 · 신기술 확보 후보(4주) · 핵심 키워드 집계 · 주목 기업이 함께 들어 있습니다. 네이버 검색 기사는 이용 약관(인공지능 사용 금지)에 따라 빠지고, 칼럼·주가·인사 기사도 뺐습니다.' }),
       h('div', { class: 'chips' },
-        h('button', { type: 'button', class: 'btn primary', text: '글 복사하기', onclick: copy }),
+        h('button', { type: 'button', class: 'btn primary', text: '글 복사하기 (PC)', onclick: copy }),
+        h('button', { type: 'button', class: 'btn primary', text: '모바일: md 파일로 보내기', onclick: shareFile }),
         h('a', { class: 'btn', href: 'https://claude.ai/new', target: '_blank', rel: 'noopener noreferrer', text: 'Claude 앱 열기 (새 창)' })),
+      h('p', { class: 'note', text: '모바일에서는 "md 파일로 보내기" → 공유 창에서 Claude 를 고르면 PC 처럼 md 파일로 첨부됩니다. 공유 창이 안 뜨는 폰은 md 파일을 내려받으니, Claude 앱에서 + → 파일로 첨부해 보내세요.' }),
       promptBox),
     h('section', { class: 'card' },
       h('h2', { text: '② Claude 앱에 붙여넣고 보내기 → ③ 받은 답(JSON)을 아래에 붙여넣기' }),
@@ -65,6 +67,29 @@
     if (!prompt || !(prompt.input_count || prompt.candidate_count)) { say('이 날짜에는 넘길 정보가 없습니다.', 'error'); return; }
     try { await navigator.clipboard.writeText(promptBox.value); say('복사했습니다. Claude 앱에 붙여넣고 보내세요.'); }
     catch (e) { promptBox.focus(); promptBox.select(); say('자동 복사가 막혀 있습니다. 글이 선택되었으니 Ctrl+C 로 복사해 주세요.', 'error'); }
+  }
+
+  // 모바일: 글을 md 파일로 만들어 공유 창(Claude 앱 선택) → 안 되면 내려받기. 붙여넣으면 txt 로 바뀌는 것 대신 PC 와 같은 md 첨부
+  async function shareFile() {
+    if (!prompt || !(prompt.input_count || prompt.candidate_count)) { say('이 날짜에는 넘길 정보가 없습니다.', 'error'); return; }
+    var name = 'DFind_결론요청_' + day + '.md';
+    var blob = new Blob([promptBox.value], { type: 'text/markdown' });
+    var file = null;
+    try { file = new File([blob], name, { type: 'text/markdown' }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'D*Find 오늘의 결론 요청 (' + day + ')' });
+        say('공유 창에서 Claude 를 골랐다면 md 파일이 첨부됩니다. 그대로 보내고, 받은 답(JSON)을 아래 ③에 붙여넣으세요.');
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') { say('공유를 취소했습니다.'); return; }
+      }
+    }
+    var url = URL.createObjectURL(blob);
+    var a = h('a', { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    say('md 파일(' + name + ')을 내려받았습니다. Claude 앱에서 + → 파일로 첨부해 보내세요.');
   }
 
   // 답에서 JSON 객체 하나 꺼내기 (```json 블록, 앞뒤 설명이 있어도)
