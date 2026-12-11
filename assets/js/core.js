@@ -608,10 +608,10 @@
   /* 관리자: 출처를 골라 지금 수집 실행 (수집 현황 · 기준 정보에서 키워드를 바꾼 뒤)
      GitHub 작업을 깨움 (admin_run_crawl). '전체 출처' = 출처마다 하나씩 요청 · '매일 수집' = 평소 매일 수집과 같음
      o: { title, note, source: 기본 출처, back: 기본 다시 볼 기간(0=자동, 7, 30), compact } */
-  var CRAWL_SRC = [['all', '전체 출처 (출처마다 하나씩)'], ['daily', '매일 수집 전부 (식약처·이머디·NECA·DART·나라장터)'],
+  var CRAWL_SRC = [['all', '전체 출처 (출처마다 하나씩)'], ['daily', '매일 수집 전부 (식약처·이머디·NECA·DART·나라장터·PubMed)'],
     ['mfds_api', '식약처 API (품목 허가)'], ['mfds', '식약처 사이트 (보도자료·공지)'], ['emedi', '이머디 (혁신·디지털·임상)'],
-    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)']];
-  var CRAWL_ALL = ['mfds_api', 'mfds', 'emedi', 'neca', 'dart', 'g2b', 'news'];
+    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)'], ['pubmed', 'PubMed (학술 논문)']];
+  var CRAWL_ALL = ['mfds_api', 'mfds', 'emedi', 'neca', 'dart', 'g2b', 'pubmed', 'news'];
   D.crawlRunCard = function (o) {
     o = o || {};
     var h = D.h;
