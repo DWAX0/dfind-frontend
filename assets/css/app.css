@@ -1438,3 +1438,8 @@ a.list-title[aria-expanded] { cursor: pointer; }
 .rcpt-row.drop-before td { box-shadow: inset 0 3px 0 var(--accent, #00957F); }
 .rcpt-row.drop-after td { box-shadow: inset 0 -3px 0 var(--accent, #00957F); }
 @media (max-width: 900px) { .op-grid { grid-template-columns: 1fr; } }
+
+/* 기업 정보 › KHIDI 혁신형 기업 (2026-12-14) */
+dd.pre-line { white-space: pre-line; }
+.plain-list { margin: 0; padding-left: 1.1em; }
+.plain-list li { margin: 2px 0; }

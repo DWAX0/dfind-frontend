@@ -151,6 +151,8 @@
     var closed = data.licenses.length && data.licenses.every(function (l) { return l.license_status !== 'active'; });
     var badges = data.licenses.map(function (l) { return D.badge(LIC[l.license_type] || '업허가', 'lic-' + l.license_type); });
     if (data.innovations.length) badges.push(D.badge('★ 혁신의료기기 지정', 'star'));
+    var kc = data.khidi && data.khidi.certification;
+    if (kc) badges.push(D.badge('혁신형 의료기기기업' + (kc.round || data.khidi.company_type ? ' (' + [kc.round, data.khidi.company_type].filter(Boolean).join(' · ') + ')' : ''), 'star'));
     if (closed) badges.push(D.badge('휴·폐업', 'bad'));
     return h('section', { class: 'card info-card', 'aria-labelledby': 'cname' },
       h('div', { class: 'chips tight' }, badges),
@@ -186,6 +188,35 @@
         : h('span', { class: 'note', text: 'DART 에 연결되지 않은 기업 (비상장·공시 대상 아님 등)' }),
       // 항목은 두 칸씩 촘촘하게
       h('dl', { class: 'dart-grid' }, rows.map(function (r) { return h('div', null, h('dt', { text: r[0] }), h('dd', null, r[1])); })))];
+  }
+
+  // ---- KHIDI 혁신형 기업 · 혁신의료기기 연구개발정보 (2026-12-14) ----
+  function khidiView(k) {
+    function row(t, v) { return v ? [h('dt', { text: t }), h('dd', { class: 'pre-line', text: v })] : null; }
+    function list(t, arr, fmt) { return arr && arr.length ? [h('dt', { text: t }), h('dd', null, h('ul', { class: 'plain-list' }, arr.map(function (x) { return h('li', { text: fmt(x) }); })))] : null; }
+    var head = h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h2', { text: 'KHIDI 혁신형 의료기기기업' }),
+        k.source_url ? h('a', { class: 'btn small right', href: k.source_url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 ↗' }) : null),
+      h('p', { class: 'note', text: '한국보건산업진흥원 의료기기산업 종합정보시스템에 실린 정보입니다 (이름이 같은 회사).' }),
+      h('dl', { class: 'info' },
+        row('인증', k.certification ? [k.certification.type, k.certification.round].filter(Boolean).join(' · ') : null),
+        row('기업유형', k.company_type), row('분야', k.field_category), row('대표자', k.ceo_name),
+        row('설립일', k.founded_on), row('소재지', k.address),
+        k.website_url ? [h('dt', { text: '홈페이지' }), h('dd', null, h('a', { href: k.website_url, target: '_blank', rel: 'noopener noreferrer', text: k.website_url + ' ↗' }))] : null,
+        row('기업소개', k.description), row('사업소개', k.business_intro)));
+    var devs = (k.devices || []).map(function (d) {
+      return h('section', { class: 'card' },
+        h('div', { class: 'card-head' }, h('h3', { text: d.device_name || '제품' }),
+          d.url ? h('a', { class: 'btn small right', href: d.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 ↗' }) : null),
+        h('dl', { class: 'info' },
+          row('혁신의료기기 지정', d.designation ? [d.designation.number, d.designation.date].filter(Boolean).join(' · ') : null),
+          row('허가번호', d.approval_number), row('품목', d.item_name), row('사용목적', d.intended_use),
+          row('제품 소개', d.description), row('특장점·차별성', d.features), row('해외 인허가', d.overseas_approvals),
+          list('개발 현황', d.development, function (x) { return x.category + ': ' + x.status; }),
+          list('기업 성과', d.achievements, function (x) { return x.name; }),
+          list('정부 지원', d.supports, function (x) { return [x.agency, x.name, x.period].filter(Boolean).join(' / '); })));
+    });
+    return [head].concat(devs.length ? devs : [D.empty('KHIDI 에 실린 제품 정보가 없습니다.')]);
   }
 
   // ---- 통계 + 그래프 (연도별 허가·지정·임상 막대 | 월별 소식 꺾은선, 기간 고르기) ----
@@ -384,6 +415,7 @@
       ['NECA 평가·유예', function () { return st.neca.length; }, function () { return st.neca.some(D.isNewItem); }, function () { return st.neca.length ? st.neca.map(function (f) { return D.feedItem(f); }) : D.empty('이 기간에 NECA 평가·유예 정보가 없습니다.'); }],
       ['뉴스', function () { return st.news.length; }, function () { return st.news.some(D.isNewItem); }, function () { return newsList(st.newsGroups); }]
     ];
+    if (data.khidi) TABS.push(['KHIDI 혁신형 기업', function () { return (data.khidi.devices || []).length; }, function () { return false; }, function () { return khidiView(data.khidi); }]);
     var tabBody = h('div', { role: 'tabpanel', id: 'tab-body-' + c.company_id });
     var tabBar = h('div', { class: 'tabs wrap-tabs', role: 'tablist', 'aria-label': '기업 자료' });
     var tabCard = h('section', { class: 'card co-tabcard', 'aria-label': '기업 자료' }, tabBar, tabBody);
