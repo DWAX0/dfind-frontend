@@ -6,7 +6,7 @@
   if (!main) return;
   var h = D.h;
   var SRC = { mfds_api: '식약처 품목허가 API', mfds: '식약처 사이트', emedi: '이머디', neca: 'NECA', news: '뉴스', khidi: 'KHIDI', dart: 'DART',
-    ntis: 'NTIS', g2b: '나라장터', pubmed: 'PubMed', thevc: 'THE VC' };
+    ntis: 'NTIS (보류)', g2b: '나라장터', pubmed: 'PubMed', thevc: 'THE VC (보류)' };
   var ORDER = ['mfds_api', 'mfds', 'emedi', 'neca', 'news', 'khidi', 'dart', 'ntis', 'g2b', 'pubmed', 'thevc'];
   var FAIL = ['failed', 'structure_error', 'auth_error'];
   var ST = { success: ['정상', 'ok'], empty: ['새 글 없음', 'gray'], partial: ['일부 실패', 'warn'], running: ['실행 중', 'warn'],

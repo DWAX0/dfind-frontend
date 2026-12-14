@@ -1,5 +1,5 @@
-/* 01 SUMMARY (v3, 2026-11-30): 오늘의 결론(헤드라인 + 4칸) · 신기술 확보 감지 · 분야별 건수 · 종류별 건수 ·
-   떠오르는 핵심시장 시그널 · 주목 기업 · 분야별 주요 소식(핵심 키워드별)
+/* 01 SUMMARY (v3, 2026-11-30 · 2026-12-14 분야별 새 소식 추가): 오늘의 결론(헤드라인 + 4칸) · 신기술 확보 감지 · 뉴스 분류별 건수 ·
+   떠오르는 핵심시장 시그널 · 주목 기업 · 분야별 새 소식(인허가·연구·공시·조달) · 분야별 주요 소식(뉴스)
    날짜 하나만 고름 (기간 선택 없음). 그날 메일과 같은 범위(전날~당일)를 보여주고,
    결론은 매일 9시 작업이 DB(daily_summaries)에 저장해 둔 것을 읽음 — 화면에서는 Claude 를 부르지 않음 */
 (async function () {
@@ -28,6 +28,7 @@
   var signals = h('section', { class: 'card', 'aria-labelledby': 'sig-h' });
   var top = h('section', { class: 'card', 'aria-labelledby': 'top-h' });
   var news = h('section', { class: 'card', 'aria-labelledby': 'news-h' });
+  var fields = h('section', { class: 'card', 'aria-labelledby': 'fld-h' });  // 2026-12-14 인허가·연구·공시·조달 새 소식
   // 핵심 키워드 색 (보여 주는 순서와 상관없이 키워드마다 같은 색)
   var KW_COLOR = { '웨어러블 심전도': 'kw-red', '연속혈당·당뇨': 'kw-orange', '디지털 치료기기': 'kw-green', '의료AI 진단 보조': 'kw-purple', '원격 모니터링': 'kw-blue' };
   function kwClass(k, i) { return KW_COLOR[k] || ['kw-blue', 'kw-purple', 'kw-green', 'kw-orange', 'kw-red'][(i || 0) % 5]; }
@@ -37,7 +38,7 @@
   D.set(main, sendBar,
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
       h('p', { class: 'sub' }, h('span', { class: 'greet-notice', text: '사내 전용 · 보기 전용 · 메일 수신자·발송 이력은 표시하지 않음' })), subEl, pastEl)),
-    bar, conclCard, tiles, signals, top, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
+    bar, conclCard, tiles, signals, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
   bar.start();
 
   function settle(p) { return p.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }); }
@@ -51,7 +52,7 @@
     subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
-    [concl, sense, tiles, kindTiles, signals, top, news].forEach(function (el) { D.set(el, D.loading()); });
+    [concl, sense, tiles, kindTiles, signals, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
 
     var res = await Promise.all([
       settle(D.rpc('dash_feed_counts', { p_from: feedFrom, p_to: d })),
@@ -68,6 +69,7 @@
     drawTiles(res[0], '?per=range&from=' + feedFrom + '&to=' + d);
     drawSignals(res[4], res[5], brief, d);
     drawTop(res[2]);
+    drawFields(res[3], feedFrom, d);
     drawNews(res[6], feedFrom, d);
     if (res[0].ok) {
       var total = res[0].v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
@@ -95,6 +97,49 @@
     } }, D.svg('M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9a7 7 0 0 0-12-3', 18), label);
     return h('span', { class: 'chips right' }, msg, btn);
   }
+  // 분야별 새 소식 (2026-12-14): 뉴스 말고 출처에서 바로 온 정보 — 인허가·제도 · 연구 · 공시 · 조달 (전날~당일, 메일과 같은 범위)
+  //   묶음마다 최신순 5건 + 더보기. 0건 묶음도 '새 소식 없음'으로 보여 줌 (빠진 게 아니라 없었다는 걸 알 수 있게)
+  var FIELD_GROUPS = [
+    ['permit', '인허가·제도', 'regulatory.html', function (f) { return f.category === 'permit' && f.kind !== '디지털의료기기 정보방'; }, '혁신의료기기 지정 · 허가·심사 · 신의료기술 · 공지'],
+    ['research', '연구 (임상·논문)', 'research.html', function (f) { return f.category === 'research' && !/^news:/.test(f.item_key); }, '임상시험 승인 · PubMed 논문'],
+    ['disc', '공시 (DART)', 'disclosure.html', function (f) { return f.category === 'disclosure' && /^dart/.test(f.item_key); }, '자금 조달 · 계약 · 지배구조 · 실적'],
+    ['proc', '조달 (나라장터)', 'disclosure.html', function (f) { return f.category === 'disclosure' && /^g2b/.test(f.item_key); }, '낙찰 · 병원·공공 입찰']
+  ];
+  var fieldOpen = {};
+  function drawFields(r, from, to) {
+    var q = '?per=range&from=' + from + '&to=' + to;
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'fld-h', text: '분야별 새 소식' }),
+      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 말고 출처에서 바로 온 정보 · 묶음마다 최신 5건' }));
+    if (!r.ok) { D.set(fields, head, D.fail(r.e)); return; }
+    var rows = r.v.filter(function (f) { return f.item_date >= from && f.item_date <= to; });
+    var secs = FIELD_GROUPS.map(function (g) {
+      var list = rows.filter(g[3]).sort(function (a, b) { return String(b.item_date).localeCompare(String(a.item_date)); });
+      var sec = h('div', { class: 'kn2-sec fk-' + g[0] });
+      function row(f) {
+        var at = D.briefHref(f.item_key, f.url, f.company_id) || {};
+        at.class = 'kn2-title'; at.text = D.clean(f.title) || '(제목 없음)';
+        return h('div', { class: 'kn2-row fk-row' },
+          h('span', { class: 'kn2-chip', title: f.kind, text: f.kind }),
+          h('span', { class: 'kn2-press', title: f.company_name || '', text: f.company_name || '' }),
+          h('span', { class: 'kn2-main' }, h('a', at), D.isNewItem(f) ? D.badge('NEW', 'new') : null),
+          h('span', { class: 'kn2-date', text: D.fmt(f.item_date).replace(/\(.\)$/, '') }));
+      }
+      function draw() {
+        var open = !!fieldOpen[g[0]];
+        D.set(sec,
+          h('div', { class: 'kn2-head' },
+            h('a', { class: 'kn2-name', href: g[2] + q, title: g[4] }, g[1], h('b', { text: String(list.length) })),
+            h('span', { class: 'note', text: g[4] }),
+            list.length > NEWS_PER ? h('button', { type: 'button', class: 'kn2-more', 'aria-expanded': open ? 'true' : 'false',
+              text: open ? '▲ 접기' : '▼ 더보기 (' + (list.length - NEWS_PER) + ')', onclick: function () { fieldOpen[g[0]] = !open; draw(); } }) : null),
+          list.length ? h('div', { class: 'kn2-grid' }, (open ? list : list.slice(0, NEWS_PER)).map(row))
+            : h('p', { class: 'note fk-none', text: '이 기간에 새 소식이 없습니다.' }));
+      }
+      draw();
+      return sec;
+    });
+    D.set(fields, head, h('div', { class: 'kn2' }, secs));
+  }
   function wd(s) { return '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()]; }
   function drawConclusions(rr, brief, d, range) {
     var row = rr.ok ? rr.v : null;
@@ -114,7 +159,7 @@
     D.set(concl, head, D.briefView(brief));
   }
 
-  // 숫자 칸: 아직 인허가·연구·공시 정보가 적어, 뉴스만 뉴스 화면의 구분(분류 키워드)별 건수로 (전날~당일)
+  // 숫자 칸: 뉴스 화면의 구분(분류 키워드)별 건수 (전날~당일). 인허가·연구·공시·조달은 아래 '분야별 새 소식' 칸에서
   var NEWS_TILE_KINDS = ['인허가·정책', '투자', '병원·임상', '연구·R&D', '제품·출시', '전시·해외', '경쟁사·파트너사'];
   function drawTiles(rc, q) {
     if (!rc.ok) { D.set(tiles, D.fail(rc.e)); return; }

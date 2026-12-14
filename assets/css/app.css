@@ -1462,3 +1462,12 @@ dd.pre-line { white-space: pre-line; }
 @media (prefers-reduced-motion: reduce) { .live-ic.spin { animation: none; } }
 .badge.live-st.run, .badge.live-st.wait { background: #E8F0FE; color: #1D4FB8; }
 .live-done { margin-top: 10px; } .live-done summary { cursor: pointer; color: var(--muted, #5A6A7D); }
+
+/* SUMMARY › 분야별 새 소식 (2026-12-14): 인허가·연구·공시·조달 (출처에서 바로 온 정보) */
+.fk-permit { --nk: #2F6FED; --nk-bg: #EAF1FE; } .fk-research { --nk: #7A5AE0; --nk-bg: #F1EDFD; }
+.fk-disc { --nk: #5A6A7D; --nk-bg: #EEF1F5; } .fk-proc { --nk: #0E8FA0; --nk-bg: #E4F5F7; }
+.kn2-head .note { margin: 0; font-size: .78rem; }
+.fk-row { grid-template-columns: 120px 110px minmax(0, 1fr) auto; }
+.fk-row .kn2-chip { background: var(--nk-bg); color: var(--nk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fk-row .badge.new { margin-left: 6px; }
+.fk-none { margin: 2px 0 6px; }

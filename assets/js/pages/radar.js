@@ -30,9 +30,9 @@
       h('div', { class: 'crit' }, CRIT.map(function (c) {
         return h('div', { class: c.cls }, h('div', { class: 'crit-head' }, h('span', { text: c.name }), h('span', { class: 'crit-max', text: c.max + '점' })),
           h('p', { class: 'note', text: c.desc }),
-          h('ul', null, c.rules.map(function (x) { return h('li', null, x.label + ' ', h('b', { text: '+' + x.pts }), x.todo ? h('span', { class: 'note', text: ' (수집 준비 중)' }) : null); })));
+          h('ul', null, c.rules.map(function (x) { return h('li', null, x.label + ' ', h('b', { text: '+' + x.pts }), x.todo ? h('span', { class: 'note', text: ' (보류 · THE VC 제휴 필요)' }) : null); })));
       })),
-      h('p', { class: 'note', text: '지금은 이머디·식약처·NECA 수집 결과로 계산합니다. 투자·상장·뉴스 연결은 통합 파이프라인(6단계) 뒤에 반영됩니다.' })));
+      h('p', { class: 'note', text: '이머디·식약처·NECA·DART 수집 결과로 계산합니다. 투자 단계(시리즈 A~B)는 THE VC 가 약관상 자동 수집을 막아 보류 중입니다 (제휴하면 반영).' })));
 
   function save() { var q = new URLSearchParams(location.search); q.set('date', st.asOf); history.replaceState(null, '', '?' + q.toString()); }
 
@@ -194,7 +194,7 @@
           h('td', { class: 'radar-delta' }, delta(r.delta), rankDelta(r))));
         if (opened) {
           body.appendChild(h('tr', { class: 'detail radar-detail' }, h('td', { colspan: '11' },
-            h('div', { class: 'rd-head' }, h('b', { text: r.company_name + ' · 점수 근거' }), h('span', { class: 'note', text: D.fmtLong(st.asOf) + ' 기준 · ✓ 충족 · – 해당 없음 · … 수집 준비 중' }),
+            h('div', { class: 'rd-head' }, h('b', { text: r.company_name + ' · 점수 근거' }), h('span', { class: 'note', text: D.fmtLong(st.asOf) + ' 기준 · ✓ 충족 · – 해당 없음 · … 보류' }),
               h('button', { type: 'button', class: 'btn small right', text: '기업 정보 보기', onclick: function () { D.openCompanyDrawer(r.company_id); } })),
             D.scoreBreakdown(r, st.asOf))));
         }

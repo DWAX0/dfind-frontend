@@ -6,7 +6,7 @@
   var h = D.h;
   var st = { tab: new URLSearchParams(location.search).get('tab') || 'crawl', bad: false, range: null };
   var SRC = { mfds_api: '식약처 API', mfds: '식약처 사이트', emedi: '이머디', neca: 'NECA', khidi: 'KHIDI', dart: 'DART', news: '뉴스',
-    ntis: 'NTIS', g2b: '나라장터', pubmed: 'PubMed', thevc: 'THE VC' };
+    ntis: 'NTIS (보류)', g2b: '나라장터', pubmed: 'PubMed', thevc: 'THE VC (보류)' };
   var STATUS = {
     success: ['성공', 'ok'], empty: ['새 정보 없음', 'gray'], partial: ['일부 실패', 'warn'], failed: ['실패', 'bad'],
     structure_error: ['화면 구조 바뀜', 'bad'], auth_error: ['인증 오류', 'bad'], running: ['실행 중', 'gray']
