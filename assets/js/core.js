@@ -399,13 +399,67 @@
   D.itemHref = function (key) { return D.root + 'item.html?key=' + encodeURIComponent(key); };
 
   // ---- 데이터 ------------------------------------------------------------
-  D.rpc = async function (name, args) {
-    var r = await D.sb.rpc(name, args || {});
-    if (r.error) throw r.error;
-    return r.data;
+  /* 2026-12-14 속도: 화면을 옮겨도 5분 안에 같은 조회는 다시 받지 않음 (이 탭 안에서만, 브라우저 sessionStorage)
+     - 새로고침(F5)하면 새로 받음 · 무엇이든 바꾸면(admin_*·저장·삭제) 모두 비움 · 같은 조회가 동시에 두 번 나가지 않게 묶음 */
+  var CACHE_MS = 5 * 60e3, CK = 'dfind-c:';
+  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms)$/;
+  var reloaded = (function () {
+    try { var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
+  })();
+  var inflight = {};
+  function cacheKey(name, args) { return CK + ((D.user && D.user.id) || '-') + ':' + name + ':' + JSON.stringify(args || {}); }
+  function cacheGet(k) {
+    if (reloaded) return undefined;
+    try {
+      var v = sessionStorage.getItem(k);
+      if (!v) return undefined;
+      var o = JSON.parse(v);
+      if (Date.now() - o.t > CACHE_MS) { sessionStorage.removeItem(k); return undefined; }
+      return o.d;
+    } catch (e) { return undefined; }
+  }
+  function cacheSet(k, data) {
+    var v; try { v = JSON.stringify({ t: Date.now(), d: data }); } catch (e) { return; }
+    if (v.length > 2e6) return;  // 너무 큰 것은 보관하지 않음
+    try { sessionStorage.setItem(k, v); }
+    catch (e) { D.clearCache(); try { sessionStorage.setItem(k, v); } catch (e2) { /* 자리가 없으면 보관 안 함 */ } }
+  }
+  D.clearCache = function () {
+    inflight = {};
+    try {
+      for (var i = sessionStorage.length - 1; i >= 0; i--) {
+        var k = sessionStorage.key(i);
+        if (k && (k.indexOf(CK) === 0 || k === BOOT_KEY)) sessionStorage.removeItem(k);
+      }
+    } catch (e) { /* 저장소를 못 쓰면 그냥 넘어감 */ }
+  };
+  D.rpc = async function (name, args, opts) {
+    var o = opts || {};
+    if (!CACHEABLE.test(name)) {
+      var r0 = await D.sb.rpc(name, args || {});
+      if (!/^dash_/.test(name)) D.clearCache();  // admin_*·change_* = 무엇인가 바뀜
+      if (r0.error) throw r0.error;
+      return r0.data;
+    }
+    var k = cacheKey(name, args);
+    if (!o.fresh) {
+      var hit = cacheGet(k);
+      if (hit !== undefined) return hit;
+      if (inflight[k]) return inflight[k];
+    }
+    var p = D.sb.rpc(name, args || {}).then(function (r) {
+      if (inflight[k] === p) delete inflight[k];
+      if (r.error) throw r.error;
+      cacheSet(k, r.data);
+      return r.data;
+    }, function (e) { if (inflight[k] === p) delete inflight[k]; throw e; });
+    inflight[k] = p;
+    return p;
   };
   D.q = async function (builder) {
+    var write = builder && builder.method && builder.method !== 'GET' && builder.method !== 'HEAD';
     var r = await builder;
+    if (write) D.clearCache();
     if (r.error) throw r.error;
     return r.data;
   };
@@ -711,17 +765,18 @@
     return el;
   };
   async function loadCrawlHealth() {
-    try {
-      var rows = await D.q(D.sb.from('v_crawl_latest').select('source_system,status,completed_at'));
-      var last = rows.map(function (r) { return r.completed_at; }).filter(Boolean).sort().pop();
-      var bad = {};
-      var all = {};
-      rows.forEach(function (r) { all[r.source_system] = 1; if (['failed', 'structure_error', 'auth_error'].indexOf(r.status) >= 0) bad[r.source_system] = 1; });
-      var nAll = Object.keys(all).length, nBad = Object.keys(bad).length;
-      var st = document.getElementById('side-stat');
-      if (st) D.set(st, D.h('b', { text: '수집 상태' }), D.h('span', { text: nAll ? '정상 ' + (nAll - nBad) + ' · 점검 필요 ' + nBad : '기록 없음' }),
-        D.h('span', { text: '마지막 ' + (last ? D.fmtTime(last) : '–') }));
-    } catch (e) { var st2 = document.getElementById('side-stat'); if (st2) D.set(st2, D.h('b', { text: '수집 상태' }), D.h('span', { text: '확인 못 함' })); }
+    try { drawCrawlHealth(await D.q(D.sb.from('v_crawl_latest').select('source_system,status,completed_at'))); }
+    catch (e) { var st2 = document.getElementById('side-stat'); if (st2) D.set(st2, D.h('b', { text: '수집 상태' }), D.h('span', { text: '확인 못 함' })); }
+  }
+  function drawCrawlHealth(rows) {
+    var last = rows.map(function (r) { return r.completed_at; }).filter(Boolean).sort().pop();
+    var bad = {};
+    var all = {};
+    rows.forEach(function (r) { all[r.source_system] = 1; if (['failed', 'structure_error', 'auth_error'].indexOf(r.status) >= 0) bad[r.source_system] = 1; });
+    var nAll = Object.keys(all).length, nBad = Object.keys(bad).length;
+    var st = document.getElementById('side-stat');
+    if (st) D.set(st, D.h('b', { text: '수집 상태' }), D.h('span', { text: nAll ? '정상 ' + (nAll - nBad) + ' · 점검 필요 ' + nBad : '기록 없음' }),
+      D.h('span', { text: '마지막 ' + (last ? D.fmtTime(last) : '–') }));
   }
   /* 다음 자동 실행 (수집·메일 중 가장 가까운 것) */
   async function loadNextSchedule() {
@@ -754,7 +809,7 @@
   function toggleFont() { try { localStorage.setItem('dfind-big', bigOn() ? '0' : '1'); } catch (e) { /* 저장 안 돼도 이번 화면만 */ } applyFont(); setFontLabel(); }
   applyFont();
 
-  async function logout() { await D.sb.auth.signOut(); location.href = D.root + 'login.html'; }
+  async function logout() { D.clearCache(); await D.sb.auth.signOut(); location.href = D.root + 'login.html'; }
 
   // ---- 시작: 로그인·권한 확인 ---------------------------------------------
   D.boot = async function (page, opts) {
@@ -768,17 +823,12 @@
     var s = (await D.sb.auth.getSession()).data.session;
     if (!s) { location.replace(D.root + 'login.html'); return null; }
     D.user = s.user;
-    var roleRow = null;
-    try { roleRow = await D.q(D.sb.from('user_roles').select('role').eq('user_id', s.user.id).maybeSingle()); } catch (e) { roleRow = null; }
-    D.role = roleRow && roleRow.role;
-    // 첫 로그인·비밀번호 초기화 뒤에는 비밀번호부터 바꾸게 함
-    var prof = null;
-    try { prof = await D.q(D.sb.from('user_profiles').select('display_name,must_change_password').eq('user_id', s.user.id).maybeSingle()); } catch (e) { prof = null; }
-    if (prof && prof.must_change_password) { location.replace(D.root + 'login.html?change=1'); return null; }
-    D.userName = prof && prof.display_name;
-    if (D.role) {
-      try { (await D.rpc('dash_new_since')).forEach(function (r) { D.newSince[r.source_system] = r.since; }); } catch (e) { console.error(e); }
-    }
+    // 2026-12-14 속도: 권한·이름·NEW 기준·수집 상태를 한 번에 (dash_boot), 5분 동안 이 탭에 보관
+    var b = await bootInfo(s.user.id);
+    if (b.must_change_password) { location.replace(D.root + 'login.html?change=1'); return null; }
+    D.role = b.role || null;
+    D.userName = b.name || null;
+    Object.keys(b.new_since || {}).forEach(function (k) { D.newSince[k] = b.new_since[k]; });
     renderNav(page, D.role);
     if (!D.role) {
       D.set(main, D.h('p', { class: 'notice error', text: '이 계정에는 아직 권한이 없습니다. 관리자에게 권한을 요청해 주세요. (' + s.user.email + ')' }));
@@ -788,9 +838,34 @@
       D.set(main, D.h('p', { class: 'notice error', text: '관리자만 쓸 수 있는 화면입니다.' }));
       return null;
     }
-    loadCrawlHealth();
+    if (b.crawl) drawCrawlHealth(b.crawl); else loadCrawlHealth();
     return main;
   };
+  var BOOT_KEY = 'dfind-boot';
+  async function bootInfo(uid) {
+    if (!reloaded) {
+      try {
+        var c = JSON.parse(sessionStorage.getItem(BOOT_KEY) || 'null');
+        if (c && c.uid === uid && Date.now() - c.t < CACHE_MS) return c.d;
+      } catch (e) { /* 보관된 것 없음 */ }
+    }
+    var d = null;
+    try { d = await D.rpc('dash_boot'); }
+    catch (e) {
+      // SQL(20261214e)을 아직 안 돌렸으면 예전 방식 (네 번 물어봄)
+      d = { role: null, name: null, must_change_password: false, new_since: {}, crawl: null };
+      try { var rr = await D.q(D.sb.from('user_roles').select('role').eq('user_id', uid).maybeSingle()); d.role = rr && rr.role; } catch (e2) { /* 권한 없음 */ }
+      try {
+        var pr = await D.q(D.sb.from('user_profiles').select('display_name,must_change_password').eq('user_id', uid).maybeSingle());
+        if (pr) { d.name = pr.display_name; d.must_change_password = !!pr.must_change_password; }
+      } catch (e3) { /* 이름 없음 */ }
+      if (d.role) { try { (await D.rpc('dash_new_since')).forEach(function (r) { d.new_since[r.source_system] = r.since; }); } catch (e4) { console.error(e4); } }
+      return d;
+    }
+    d = d || {};
+    if (d.role && !d.must_change_password) { try { sessionStorage.setItem(BOOT_KEY, JSON.stringify({ uid: uid, t: Date.now(), d: d })); } catch (e) { /* 보관 못 해도 됨 */ } }
+    return d;
+  }
 
   // ---- 조회 막대: 오늘 · 최근 7일 · 최근 30일 · 날짜 지정 · 기간 지정 --------
   // 고른 값은 주소(?per=7, ?day=…, ?from=…&to=…)에 남아 새로고침·공유해도 유지됨

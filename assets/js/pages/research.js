@@ -3,6 +3,7 @@
    [주차별 건수] [조회: 기간·검색어·종류] [종류별 칸] [목록] — 뉴스 속 연구 소식은 뉴스 화면에서 */
 D.categoryPage({
   page: 'research', category: 'research', dot: 'research', title: '연구·과제', defaultPer: '30',
+  news: 'exclude',
   only: function (f) { return !/^news:/.test(f.item_key); },
   sub: '임상시험 승인과 학술 논문으로 기업의 기술 단계를 봅니다 (임상: 이머디 · 논문: PubMed)',
   notice: '학술 논문은 PubMed 에서 한국 소속 저자가 있는 디지털헬스 분야 논문을 매일 모읍니다. 저자 중 기업 소속이 있으면 기업 칸에 그 회사가 나옵니다. R&D 과제(NTIS)는 인증키가 등록된 IP 에서만 동작해 보류 중입니다.',

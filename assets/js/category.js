@@ -144,9 +144,9 @@
   D.loadNewsGroups = async function (rows) {
     var keys = rows.map(function (f) { return f.item_key; }).filter(function (k) { return /^news:/.test(k || ''); });
     var out = {};
-    for (var i = 0; i < keys.length; i += 1000) {
-      (await D.rpc('dash_news_groups', { p_keys: keys.slice(i, i + 1000) })).forEach(function (r) { out[r.item_key] = r.group_key; });
-    }
+    var parts = [];
+    for (var i = 0; i < keys.length; i += 1000) parts.push(D.rpc('dash_news_groups', { p_keys: keys.slice(i, i + 1000) }));
+    (await Promise.all(parts)).forEach(function (rows) { rows.forEach(function (r) { out[r.item_key] = r.group_key; }); });
     return out;
   };
   /* '외 N건' 펼치기 (같은 기사 목록: 언론사 · 제목 · 날짜, 누르면 원문) */
@@ -209,8 +209,19 @@
     panel.start();
     loadWeeks();
 
+    var weekCounts = null;  // 서버에서 센 주차별 건수 { 'from|to': {n, nNew} }
     async function loadWeeks() {
       var mon = wkMonday(D.today());
+      // 2026-12-14 속도: 서버에서 셈 (전에는 9주치 정보를 최대 5000건 받아 화면에서 셈). SQL 이 아직이면 예전 방식
+      try {
+        var wk = await D.rpc('dash_feed_weeks', { p_monday: mon, p_weeks: 9, p_category: o.category || null, p_news: o.news || null,
+          p_today: o.todayChip ? D.today() : null, p_group: !!o.groupable });
+        weekCounts = {};
+        wk.forEach(function (x) { weekCounts[x.day_from + '|' + x.day_to] = { n: Number(x.item_count), nNew: Number(x.new_count) }; });
+        weekRows = [];
+        drawWeeks();
+        return;
+      } catch (e) { weekCounts = null; }
       try {
         var r = await D.rpc('dash_feed', { p_from: D.addDays(mon, -56), p_to: D.addDays(mon, 6), p_category: o.category || null, p_limit: 5000 });
         if (o.only) r = r.filter(o.only);
@@ -222,13 +233,18 @@
       } catch (e) { weekRows = []; }
       drawWeeks();
     }
+    function countIn(a, b) {
+      if (weekCounts) return weekCounts[a + '|' + b] || { n: 0, nNew: 0 };
+      var rows = weekRows.filter(function (f) { return f.item_date >= a && f.item_date <= b; });
+      return { n: rows.length, nNew: rows.filter(D.isNewItem).length };
+    }
     function drawWeeks() {
       if (!weekRows) return;
       var mon = wkMonday(D.today()), cur = panel.range(), today = D.today();
       // 뉴스: 맨 위 '오늘' (뉴스는 기본이 오늘)
       var todayBtn = null;
       if (o.todayChip) {
-        var tRows = weekRows.filter(function (f) { return f.item_date === today; }), tNew = tRows.filter(D.isNewItem).length;
+        var tc = countIn(today, today), tRows = { length: tc.n }, tNew = tc.nNew;
         var tOn = cur.from === today && cur.to === today;
         todayBtn = h('button', { type: 'button', class: 'wk wk-today' + (tOn ? ' on' : ''), 'aria-pressed': tOn ? 'true' : 'false', onclick: function () { panel.setRange(today, today); } },
           h('span', { class: 'wk-top' }, h('b', { text: '오늘' }), h('small', { text: wkMd(today) })),
@@ -236,8 +252,7 @@
       }
       D.set(weekRow, todayBtn, [0, -1, -2, -3, -4, -5, -6, -7, -8].map(function (k) {
         var a = D.addDays(mon, k * 7), b = D.addDays(a, 6);
-        var inWeek = weekRows.filter(function (f) { return f.item_date >= a && f.item_date <= b; });
-        var nNew = inWeek.filter(D.isNewItem).length;
+        var wc = countIn(a, b), inWeek = { length: wc.n }, nNew = wc.nNew;
         var on = cur.from === a && (cur.to === b || (k === 0 && cur.to === D.today()));
         return h('button', { type: 'button', class: 'wk' + (k === 0 ? ' now' : '') + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false',
           onclick: function () { panel.setRange(a, b); } },
@@ -246,15 +261,28 @@
       }));
     }
 
+    // 뉴스만·뉴스 빼고는 서버에서 거름 (p_news). SQL 이 아직이면 그 조건 없이 다시
+    async function feed(args) {
+      if (!o.news) return D.rpc('dash_feed', args);
+      try { return await D.rpc('dash_feed', Object.assign({ p_news: o.news }, args)); }
+      catch (e) { if (/function|PGRST202/i.test((e && (e.message || e.code)) || '')) return D.rpc('dash_feed', args); throw e; }
+    }
     async function load(r) {
       ctx.q = r.q; ctx.kind = r.kind; ctx.shown = 60; ctx.files = {};
       drawWeeks();
       D.set(tiles, D.loading()); D.set(listCard, D.loading());
       try {
-        ctx.rows = await D.rpc('dash_feed', { p_from: r.from, p_to: r.to, p_category: o.category || null, p_limit: 2000, p_query: r.q || null });
+        var ranks = o.groupable ? D.loadPubRanks() : null;  // 같이 받음 (차례로 기다리지 않게)
+        ctx.rows = await feed({ p_from: r.from, p_to: r.to, p_category: o.category || null, p_limit: 2000, p_query: r.q || null });
         if (o.only) ctx.rows = ctx.rows.filter(o.only);   // 예: 뉴스만 / 뉴스 빼고
         ctx.groupOf = {};
-        if (o.groupable) { try { await D.loadPubRanks(); ctx.groupOf = await D.loadNewsGroups(ctx.rows); } catch (e) { console.error(e); } }
+        if (o.groupable) {
+          try {
+            await ranks;
+            // 서버가 묶음 키(group_key)를 같이 주면 따로 묻지 않음
+            if (!ctx.rows.length || !('group_key' in ctx.rows[0])) ctx.groupOf = await D.loadNewsGroups(ctx.rows);
+          } catch (e) { console.error(e); }
+        }
       }
       catch (e) { D.set(tiles); D.set(listCard, D.fail(e)); return; }
       drawTiles(); drawList();

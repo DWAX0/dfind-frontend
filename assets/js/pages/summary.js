@@ -39,6 +39,7 @@
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
       h('p', { class: 'sub' }, h('span', { class: 'greet-notice', text: '사내 전용 · 보기 전용 · 메일 수신자·발송 이력은 표시하지 않음' })), subEl, pastEl)),
     bar, conclCard, tiles, signals, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
+  var loadSeq = 0;  // 날짜를 바꾸면 이전 결과는 버림 (bar.start 가 바로 load 를 부르므로 먼저 둠)
   bar.start();
 
   function settle(p) { return p.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }); }
@@ -54,27 +55,30 @@
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
     [concl, sense, tiles, kindTiles, signals, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
 
-    var res = await Promise.all([
-      settle(D.rpc('dash_feed_counts', { p_from: feedFrom, p_to: d })),
-      settle(D.q(D.sb.from('daily_summaries').select('*').eq('kind', 'daily').eq('summary_date', d).maybeSingle())),
-      settle(D.rpc('dash_company_scores', { p_as_of: d })),
-      settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 })),
-      settle(D.rpc('dash_market_signals', { p_date: d })),
-      settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 })),  // 시그널 근거 보기
-      settle(D.rpc('dash_summary_news', { p_from: feedFrom, p_to: d }))  // 분야별 주요 소식 (뉴스 탭 분류, 숫자 칸과 같은 기간)
-    ]);
-    var brief = res[1].ok ? D.briefOf(res[1].v) : null;
-    drawConclusions(res[1], brief, d, r);
-    drawSense(brief, res[3], d);
-    drawTiles(res[0], '?per=range&from=' + feedFrom + '&to=' + d);
-    drawSignals(res[4], res[5], brief, d);
-    drawTop(res[2]);
-    drawFields(res[3], feedFrom, d);
-    drawNews(res[6], feedFrom, d);
-    if (res[0].ok) {
-      var total = res[0].v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
-      subEl.textContent += ' ' + D.num(total) + '건';
-    }
+    // 2026-12-14 속도: 다 올 때까지 기다리지 않고, 온 것부터 칸마다 그림 (다른 날짜를 고르면 이전 결과는 버림)
+    var my = ++loadSeq;
+    function when(ps, fn) { Promise.all(ps).then(function (v) { if (my === loadSeq) fn.apply(null, v); }); }
+    var pCounts = settle(D.rpc('dash_feed_counts', { p_from: feedFrom, p_to: d }));
+    var pDaily = settle(D.q(D.sb.from('daily_summaries').select('*').eq('kind', 'daily').eq('summary_date', d).maybeSingle()));
+    var pScores = settle(D.rpc('dash_company_scores', { p_as_of: d }));
+    var pFeed = settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 }));
+    var pSignals = settle(D.rpc('dash_market_signals', { p_date: d }));
+    var pKwNews = settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 }));  // 시그널 근거 보기
+    var pNews = settle(D.rpc('dash_summary_news', { p_from: feedFrom, p_to: d }));  // 분야별 주요 소식 (뉴스 탭 분류, 숫자 칸과 같은 기간)
+    var pBrief = pDaily.then(function (x) { return x.ok ? D.briefOf(x.v) : null; });
+    when([pDaily, pBrief], function (x, brief) { drawConclusions(x, brief, d, r); });
+    when([pBrief, pFeed], function (brief, f) { drawSense(brief, f, d); });
+    when([pCounts], function (c) {
+      drawTiles(c, '?per=range&from=' + feedFrom + '&to=' + d);
+      if (c.ok) {
+        var total = c.v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
+        subEl.textContent += ' ' + D.num(total) + '건';
+      }
+    });
+    when([pSignals, pKwNews, pBrief], function (sg, kn, brief) { drawSignals(sg, kn, brief, d); });
+    when([pScores], function (sc) { drawTop(sc); });
+    when([pFeed], function (f) { drawFields(f, feedFrom, d); });
+    when([pNews], function (n) { drawNews(n, feedFrom, d); });
   }
 
   /* 관리자: 수집이 끝난 뒤 '요약 만들기' (1단계: 규칙 방식, 비용 없음). 2단계에서 Claude API 로 바뀜 */
