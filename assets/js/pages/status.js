@@ -29,9 +29,66 @@
         pick.querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-pressed', Number(b.getAttribute('data-n')) === n ? 'true' : 'false'); }); route(); } });
   }));
   function syncUrl() { history.replaceState(null, '', days ? '?days=' + days : '?day=' + day); }
+  // ---- 지금 진행 상황 (2026-12-14): 요청됨 → 실행 중 → 끝, 도는 동안 10초마다 새로 봄 ----
+  var live = h('section', { class: 'card live-card', 'aria-labelledby': 'live-h', 'aria-live': 'polite' });
+  var liveTimer = null, liveSeen = {};
+  var LIVE = {
+    queued: ['요청됨 · 시작 기다리는 중', 'wait', 'GitHub 가 작업을 준비하는 데 보통 1~3분 걸립니다'],
+    not_started: ['시작하지 않음', 'bad', '요청 뒤 15분이 지나도 시작하지 않았습니다. GitHub › Actions 에서 crawl-manual 이 대기 중인지 확인해 주세요'],
+    running: ['실행 중', 'run', ''],
+    stuck: ['오래 걸리는 중', 'warn', '90분 넘게 끝나지 않았습니다. 멈췄을 수 있으니 GitHub › Actions 를 확인해 주세요'],
+    success: ['끝 · 정상', 'ok', ''], partial: ['끝 · 일부 실패', 'warn', '아래 출처 목록에서 실패한 대상을 확인하세요'], failed: ['끝 · 실패', 'bad', '아래 출처 목록에서 오류 내용을 확인하세요']
+  };
+  function mins(a, b) { var m = Math.max(0, Math.round((new Date(b || Date.now()) - new Date(a)) / 60000)); return m < 1 ? '1분 미만' : m + '분'; }
+  function liveRow(x) {
+    var L = LIVE[x.state] || [x.state, 'gray', ''];
+    var active = x.state === 'queued' || x.state === 'running' || x.state === 'stuck';
+    var times = [x.requested_at ? '요청 ' + hm(x.requested_at) : null, x.started_at ? '시작 ' + hm(x.started_at) : null,
+      x.finished_at ? '끝 ' + hm(x.finished_at) + ' (' + mins(x.started_at, x.finished_at) + ')' : (x.started_at ? mins(x.started_at) + '째' : null)].filter(Boolean).join(' · ');
+    var total = Math.max(x.targets_total || 0, x.done_logs || 0);
+    var pct = x.state === 'running' && total ? Math.min(100, Math.round((x.done_logs || 0) / total * 100)) : (/success|partial|failed/.test(x.state) ? 100 : 0);
+    var detail = x.state === 'running'
+      ? '끝난 대상 ' + (x.done_logs || 0) + (x.targets_total ? ' / ' + x.targets_total : '') + (x.running_now ? ' · 지금: ' + x.running_now : '')
+      : L[2];
+    var bar = h('i'); bar.style.width = pct + '%';  // 보안 정책(CSP) 때문에 style 속성 대신 직접 지정
+    return h('li', { class: 'live-row live-' + L[1] },
+      h('span', { class: 'live-ic' + (active ? ' spin' : ''), 'aria-hidden': 'true' }),
+      h('span', { class: 'live-main' },
+        h('b', { text: SRC[x.source] || x.source }), h('span', { class: 'badge live-st ' + L[1], text: L[0] }),
+        detail ? h('span', { class: 'note live-detail', text: detail }) : null,
+        h('span', { class: 'live-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) }, bar)),
+      h('span', { class: 'live-side' }, h('span', { class: 'note', text: times }),
+        x.new_count != null && (x.started_at) ? h('b', { text: '신규 ' + D.num(x.new_count || 0) }) : null));
+  }
+  async function loadLive() {
+    clearTimeout(liveTimer);
+    var rows;
+    try { rows = await D.rpc('dash_crawl_live'); } catch (e) { D.set(live, h('p', { class: 'note', text: '진행 상황을 불러오지 못했습니다: ' + ((e && e.message) || e) })); return; }
+    rows = rows || [];
+    var active = rows.filter(function (x) { return x.state === 'queued' || x.state === 'running' || x.state === 'stuck'; });
+    var done = rows.filter(function (x) { return active.indexOf(x) < 0; });
+    // 방금 끝난 출처가 있으면 아래 목록도 새로
+    var finished = rows.some(function (x) { return liveSeen[x.source] && /queued|running|stuck/.test(liveSeen[x.source]) && !/queued|running|stuck/.test(x.state); });
+    liveSeen = {}; rows.forEach(function (x) { liveSeen[x.source] = x.state; });
+    D.set(live,
+      h('div', { class: 'card-head' }, h('h2', { id: 'live-h', text: '지금 진행 상황' }),
+        h('span', { class: 'note', text: active.length ? '수집이 도는 동안 10초마다 저절로 새로 봅니다 · ' + hm(new Date().toISOString()) + ' 기준'
+          : '지금 도는 수집이 없습니다 · 최근 6시간 · ' + hm(new Date().toISOString()) + ' 기준' }),
+        h('button', { type: 'button', class: 'btn small right', text: '새로 보기', onclick: loadLive })),
+      active.length ? h('ul', { class: 'live-list' }, active.map(liveRow)) : null,
+      done.length ? h('details', { class: 'live-done', open: !active.length },
+        h('summary', { text: '최근 끝난 수집 ' + done.length + '개' }), h('ul', { class: 'live-list' }, done.map(liveRow)))
+        : (active.length ? null : h('p', { class: 'note', text: '최근 6시간 동안 시작한 수집이 없습니다. 위 "지금 수집 실행"으로 바로 돌릴 수 있습니다.' })));
+    if (finished && !days && day === D.today()) loadDay();
+    if (active.length && document.visibilityState !== 'hidden') liveTimer = setTimeout(loadLive, 10000);
+    else if (active.length) liveTimer = setTimeout(loadLive, 30000);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadLive(); });
+
   D.set(main, D.header('수집 현황', '날짜마다 출처별로 언제 몇 번(회차) 돌았고 성공했는지, 실패했다면 왜인지 봅니다 (한국 시간)', { right: pick }),
     D.role === 'admin' ? D.scheduleCard('crawl_daily', '수집 자동 실행 시각') : null,
-    D.role === 'admin' ? D.crawlRunCard({ source: 'daily' }) : null, strip, tiles, list);
+    D.role === 'admin' ? D.crawlRunCard({ source: 'daily', onDone: function () { setTimeout(loadLive, 1500); } }) : null, live, strip, tiles, list);
+  loadLive();
   route();
   function route() { if (days) { strip.hidden = true; load(); } else { strip.hidden = false; loadDay(); } }
 

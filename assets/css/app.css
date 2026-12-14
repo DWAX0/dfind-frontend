@@ -1443,3 +1443,22 @@ a.list-title[aria-expanded] { cursor: pointer; }
 dd.pre-line { white-space: pre-line; }
 .plain-list { margin: 0; padding-left: 1.1em; }
 .plain-list li { margin: 2px 0; }
+
+/* 수집 현황 › 지금 진행 상황 (2026-12-14) */
+.live-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.live-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px;
+  border: 1px solid var(--line, #E1E6ED); border-radius: 10px; background: #fff; }
+.live-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.live-detail { flex-basis: 100%; }
+.live-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.live-bar { flex-basis: 100%; height: 6px; border-radius: 3px; background: #EEF1F5; overflow: hidden; }
+.live-bar i { display: block; height: 100%; background: #2F6FED; transition: width .4s; }
+.live-ok .live-bar i { background: #1E9A57; } .live-warn .live-bar i { background: #E0A100; } .live-bad .live-bar i { background: #D64545; }
+.live-ic { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #C9D3DF; }
+.live-ok .live-ic { border-color: #1E9A57; background: #1E9A57; } .live-bad .live-ic { border-color: #D64545; background: #D64545; }
+.live-warn .live-ic { border-color: #E0A100; } .live-wait .live-ic { border-color: #9AA7B6; border-style: dashed; }
+.live-ic.spin { border-color: #2F6FED; border-top-color: transparent; animation: live-spin 1s linear infinite; }
+@keyframes live-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .live-ic.spin { animation: none; } }
+.badge.live-st.run, .badge.live-st.wait { background: #E8F0FE; color: #1D4FB8; }
+.live-done { margin-top: 10px; } .live-done summary { cursor: pointer; color: var(--muted, #5A6A7D); }
