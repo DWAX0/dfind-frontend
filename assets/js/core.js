@@ -738,7 +738,7 @@
      o: { title, note, source: 기본 출처, back: 기본 다시 볼 기간(0=자동, 7, 30), compact } */
   var CRAWL_SRC = [['all', '전체 출처 (출처마다 하나씩)'], ['daily', '매일 수집 전부 (식약처·이머디·NECA·DART·나라장터·PubMed·KHIDI)'],
     ['mfds_api', '식약처 API (품목 허가)'], ['mfds', '식약처 사이트 (보도자료·공지)'], ['emedi', '이머디 (혁신·디지털·임상)'],
-    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)'], ['pubmed', 'PubMed (학술 논문)'], ['khidi', 'KHIDI (혁신형 의료기기기업)']];
+    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)'], ['pubmed', 'PubMed (학술 논문)'], ['khidi', 'KHIDI (혁신형 의료기기기업)'], ['paper_ai', '논문 AI 정리 (번역·요약·관련도, Claude)']];
   var CRAWL_ALL = ['mfds_api', 'mfds', 'emedi', 'neca', 'dart', 'g2b', 'pubmed', 'khidi', 'news'];
   D.crawlRunCard = function (o) {
     o = o || {};
@@ -781,6 +781,63 @@
         h('label', { class: 'field', for: 'cr-back' }, '다시 볼 기간', back), btn),
       h('p', { class: 'note', text: '보통은 "마지막 수집 이후만"이면 됩니다. 키워드를 새로 넣었거나 바꿨다면 "최근 30일 다시 보기"로 지난 글에도 새 키워드를 적용하세요. 같은 출처는 3분에 한 번만 요청됩니다.' }),
       msg);
+  };
+
+  /* 2026-12-17 연구·과제 '논문 AI 정리' 칸: 정리됨·남음·실패와 마지막 정리, 관리자는 [남은 논문 지금 정리하기]
+     (admin_run_crawl 'paper_ai' → GitHub crawl-manual source=paper_ai). 요청 뒤 20초마다 건수를 다시 봄 */
+  D.paperAiCard = function () {
+    var h = D.h;
+    var el = h('section', { class: 'card paper-ai-card', 'aria-labelledby': 'pai-h' });
+    var msg = h('p', { class: 'note', role: 'status' });
+    var timer = null, polls = 0, base = null;
+    var isAdmin = D.role === 'admin';
+    async function draw() {
+      var s;
+      try { s = await D.rpc('dash_paper_ai_status'); }
+      catch (e) { el.hidden = true; return; }  // SQL(20261217b) 전이면 숨김
+      if (!s) { el.hidden = true; return; }
+      var last = s.last_call;
+      var keyProblem = last && last.status === 'failed' && /HTTP (40[0-9])|호출 거부/.test(last.error || '');
+      var newly = base !== null && s.done > base ? s.done - base : 0;
+      var btn = isAdmin ? h('button', { type: 'button', class: 'btn primary', disabled: !s.pending, text: s.pending ? '남은 논문 ' + D.num(s.pending) + '건 지금 정리하기' : '남은 논문 없음' }) : null;
+      if (btn) btn.onclick = run;
+      D.set(el,
+        h('div', { class: 'card-head' }, h('h2', { id: 'pai-h', text: '논문 AI 정리' }),
+          h('span', { class: 'note', text: '제목 번역 · 핵심 키워드 · 핵심시장 관련도 · 배경/방법/결과 요약 (Claude)' })),
+        h('div', { class: 'pai-row' },
+          h('span', { class: 'pai-stat' }, h('b', { text: D.num(s.done) }), ' / ' + D.num(s.total) + '건 정리됨'),
+          s.pending ? h('span', { class: 'badge warn', text: '남음 ' + D.num(s.pending) }) : h('span', { class: 'badge rel rel-high', text: '모두 정리됨' }),
+          s.failed ? h('span', { class: 'badge gray', text: '정리 못 함 ' + D.num(s.failed) + ' (3번 실패)' }) : null,
+          h('span', { class: 'note', text: last ? '마지막 정리 ' + D.fmtTime(last.at) + (last.status === 'failed' ? ' · 실패' : '') : '아직 정리한 적 없음' }),
+          btn),
+        keyProblem && isAdmin ? h('p', { class: 'notice warn', text: 'Claude API 가 호출을 거부했습니다 (' + last.error + '). GitHub › dfind-backend › Settings › Secrets and variables › Actions 의 ANTHROPIC_API_KEY 와 Anthropic 콘솔의 크레딧을 확인하세요.' }) : null,
+        !last && s.pending && isAdmin ? h('p', { class: 'note', text: '정리는 매일 PubMed 수집 뒤에 자동으로 돕니다. GitHub Secrets 에 ANTHROPIC_API_KEY 가 있어야 합니다.' }) : null,
+        newly ? h('p', { class: 'notice info' }, '새로 ' + D.num(newly) + '건 정리됐습니다. ',
+          h('button', { type: 'button', class: 'btn small', text: '목록 새로 보기', onclick: function () { D.clearCache(); location.reload(); } })) : null,
+        msg);
+      return s;
+    }
+    async function run() {
+      if (!window.confirm('남은 논문을 지금 Claude 로 정리할까요?\n\nGitHub Actions 가 1~3분 뒤 시작하고, 한 번에 최대 40건씩 정리합니다 (Claude API 사용량이 생깁니다).')) return;
+      msg.textContent = '요청하는 중…';
+      try {
+        var r = await D.rpc('admin_run_crawl', { p_source: 'paper_ai', p_date_from: null, p_full_scan: false });
+        msg.textContent = r && r.dispatched ? '정리를 요청했습니다. 1~3분 뒤부터 채워지며, 이 칸이 20초마다 건수를 다시 봅니다.'
+          : 'GitHub 연결(Supabase Vault 의 github_dispatch_token · github_repo)이 없어 요청을 보내지 못했습니다. GitHub › Actions › crawl-manual 에서 source = paper_ai 로 실행하세요.';
+        if (r && r.dispatched) poll();
+      } catch (e) { msg.textContent = '요청 실패: ' + ((e && e.message) || e); }
+    }
+    async function poll() {
+      if (timer) clearInterval(timer);
+      var s0 = await draw(); base = s0 ? s0.done : 0; polls = 0;
+      timer = setInterval(async function () {
+        polls++;
+        var s = await draw();
+        if (polls >= 45 || (s && !s.pending)) { clearInterval(timer); timer = null; }  // 15분까지
+      }, 20000);
+    }
+    draw();
+    return el;
   };
 
   /* 메일 리포트 전송 = SUMMARY 화면 그대로 (메일에 들어가는 결론·주목 기업·소식을 화면 그대로 확인) + 위에 보내기 막대 */

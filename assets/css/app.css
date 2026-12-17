@@ -1493,3 +1493,6 @@ dd.pre-line { white-space: pre-line; }
 .paper-orig dd { font-size: 0.92rem; color: var(--ink2); }
 .paper-orig-wrap summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; padding: 4px 0; }
 .paper-orig-wrap[open] summary { margin-bottom: 8px; }
+.paper-ai-card .pai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.paper-ai-card .pai-stat b { font-size: 1.25rem; }
+.paper-ai-card .pai-row .btn { margin-left: auto; }

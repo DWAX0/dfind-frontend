@@ -4,6 +4,7 @@
 D.categoryPage({
   page: 'research', category: 'research', dot: 'research', title: '연구·과제', defaultPer: '30',
   news: 'exclude',
+  extra: function () { return D.paperAiCard(); },  // 논문 AI 정리 현황 · 관리자 [지금 정리하기]
   only: function (f) { return !/^news:/.test(f.item_key); },
   sub: '임상시험 승인과 학술 논문으로 기업의 기술 단계를 봅니다 (임상: 이머디 · 논문: PubMed)',
   notice: '학술 논문은 PubMed 에서 한국 소속 저자가 있는 디지털헬스 분야 논문을 매일 모읍니다. 저자 중 기업 소속이 있으면 기업 칸에 그 회사가 나옵니다. 논문 제목 번역·핵심 키워드·핵심시장 시그널 관련도·배경/방법/결과 한글 요약은 Claude 가 정리합니다 (AI, 원문 초록은 펼치면 함께 볼 수 있음). R&D 과제(NTIS)는 인증키가 등록된 IP 에서만 동작해 보류 중입니다.',

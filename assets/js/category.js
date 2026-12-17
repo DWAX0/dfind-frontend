@@ -200,7 +200,7 @@
     var weekRow = h('div', { class: 'wk-row', role: 'group', 'aria-label': '주차 (이번 주부터 지난 8주)' });
     var weekRows = null;
     // 안내 글(파란 상자)·같은 기사 묶기 규칙은 오른쪽 칸 맨 위에 (왼쪽 주차별 건수와 위쪽을 맞춤)
-    var body = [o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.groupable ? D.dupRules() : null, panel.el, tiles, listCard];
+    var body = [o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.extra ? o.extra() : null, o.groupable ? D.dupRules() : null, panel.el, tiles, listCard];
     D.set(main, D.header(o.title, o.sub, { dot: 'dot-' + (o.dot || o.category), right: h('div', { class: 'group' }, right, allLink) }),
       h('div', { class: 'reg-layout' },
         h('aside', { class: 'card wk-side', 'aria-labelledby': 'wk-side-h' }, h('h2', { id: 'wk-side-h', class: 'wk-side-h', text: '주차별 건수' }),
