@@ -36,7 +36,7 @@
   function ymd(d) { return d ? String(d).slice(0, 10) : ''; }
   function detLines(r, rule, asOf) {
     var d = (r.evidence && r.evidence.details) || {};
-    if (rule.todo) return ['보류: 투자 단계(시리즈) 정보는 THE VC 약관상 자동 수집이 안 되어 점수에 넣지 않음 (제휴 후 반영)'];
+    if (rule.todo) return ['투자 단계(시리즈) 정보는 아직 점수에 넣지 않음'];
     if (rule.det === 'license') {
       if (!d.license_first) return ['업허가 정보 없음'];
       var y = Math.floor((new Date(asOf || D.today()) - new Date(d.license_first)) / (365.25 * 864e5));
@@ -95,9 +95,9 @@
       h('div', { class: 'dialog-body' },
         sc ? h('div', { class: 'sd-total' }, h('span', { class: 'score-big', text: sc.total }), h('span', { class: 'score-of', text: '/ 100' }),
           sc.rank ? h('span', { class: 'score-rank', text: sc.rank + '위' }) : null,
-          h('span', { class: 'note', text: '4가지 항목 합계 · 매일 다시 계산 · 임시 배점 v0 (확정 전)' })) : null,
+          h('span', { class: 'note', text: '4가지 항목 합계' })) : null,
         sc ? D.scoreBreakdown(sc) : D.empty('이 기업은 점수를 계산할 신호가 아직 없습니다.'),
-        h('p', { class: 'note', text: '✓ = 이 기업이 충족한 기준 · – = 해당 없음 · … = 보류 중인 기준 (THE VC 제휴 전, 점수에 넣지 않음)' })));
+        h('p', { class: 'note', text: '✓ = 충족 · – = 해당 없음 · … = 아직 점수에 넣지 않는 기준' })));
     dlg.addEventListener('close', function () { dlg.remove(); });
     document.body.appendChild(dlg);
     dlg.showModal();

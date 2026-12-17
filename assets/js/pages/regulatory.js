@@ -218,7 +218,7 @@
         D.accordionRow(f, t, tr, 6);
         return tr;
       })))),
-      h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 그 아래에 내용·첨부가 펼쳐짐 · 업체를 누르면 기업 정보 · 신규 = 출처마다 마지막 수집 이후 새로 들어온 것' })];
+      h('p', { class: 'note', text: list.length + '건 · 날짜 최신순 · 제목을 누르면 그 아래에 내용·첨부가 펼쳐짐 · 업체를 누르면 기업 정보' })];
   }
 
   // ================= 혁신의료기기 지정: 기업 정보와 같은 카드 + 기업명 =================
@@ -237,7 +237,7 @@
         : D.fmt(st.from) + ' ~ ' + D.fmt(st.to) + ' 지정 ' + list.length + '건';
       D.set(box,
         h('div', { class: 'innov-head' },
-          h('p', { class: 'note', text: label + ' · 기업명을 누르면 기업 정보 · 출처: 이머디 혁신의료기기 지정 현황 (+ 식약처 공고에만 있는 지정)' }),
+          h('p', { class: 'note', text: label + ' · 기업명을 누르면 기업 정보' }),
           q || isAll() ? null : h('button', { type: 'button', class: 'btn small', 'aria-pressed': inv.all ? 'true' : 'false',
             text: inv.all ? '고른 기간만 보기' : '전체 지정 보기 (' + rows.length + '건)', onclick: function () { inv.all = !inv.all; inv.shown = 24; draw(); } })),
         !list.length && !all && latest

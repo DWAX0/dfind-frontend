@@ -299,12 +299,9 @@
   /* 2026-12-17 학술 논문 한 줄: 원제 → 한글 제목 → 핵심 키워드 → 관련도 근거 1줄 → 관련도·주제·연관 키워드 (Claude 정리) */
   var REL = { high: ['높음', 'rel-high'], mid: ['중간', 'rel-mid'], low: ['낮음', 'rel-low'] };
   D.relBadge = function (level) { var r = REL[level] || REL.low; return D.h('span', { class: 'badge rel ' + r[1], text: '관련도 ' + r[0] }); };
-  D.paperHow = function (p) {  // 어떻게 정리했는지 한마디
-    if (p.source === 'rule') return '키워드·관련도: 규칙 판정 (번역 전)';
-    return (p.summary_basis === 'title' ? '제목 기준 정리' : '초록 기준 정리') + (p.source === 'app' ? ' · Claude' : ' · AI');
-  };
   function paperItem(f, p, o) {
     var ko = p.title_ko || null;
+    var strong = p.relevance === 'high' || p.relevance === 'mid';
     var title = D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: ko || D.clean(f.title) || '(제목 없음)' });
     var row = D.h('div', { class: 'list-item paper-item' },
       D.h('div', { class: 'list-meta' },
@@ -316,11 +313,11 @@
       ko ? D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }) : null,
       title,
       (p.keywords || []).length ? D.h('span', { class: 'paper-kw', 'aria-label': '핵심 키워드' }, p.keywords.map(function (k) { return D.h('span', { class: 'kw-chip', text: k }); })) : null,
-      p.relevance_reason ? D.h('span', { class: 'paper-why', text: p.relevance_reason }) : null,
+      // 관련도 높음·중간만 근거·주제·연관 키워드 (낮음은 배지만)
+      strong ? D.h('span', { class: 'paper-why', text: p.relevance_reason || '' }) : null,
       D.h('span', { class: 'paper-rel' }, D.relBadge(p.relevance),
-        p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : p.relevance_reason ? null : D.h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
-        (p.relevance_terms || []).length ? D.h('span', { class: 'note', text: '연관: ' + p.relevance_terms.join(', ') }) : null,
-        D.h('span', { class: 'note', text: D.paperHow(p) })),
+        strong && p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : null,
+        strong && (p.relevance_terms || []).length ? D.h('span', { class: 'note', text: '연관: ' + p.relevance_terms.join(', ') }) : null),
       f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 (PubMed)' })) : null);
     if (!o.noAccordion) row.appendChild(accordion(f, title, row));
     return row;
@@ -359,7 +356,7 @@
     var NAMES = [['background', '배경'], ['methods', '방법'], ['results', '결과'], ['conclusion', '결론']];
     if (sum && NAMES.some(function (n) { return sum[n[0]]; })) {
       parts.push(h('div', { class: 'paper-sum' },
-        h('h3', null, '한글 요약 ', h('span', { class: 'note', text: ai.summary_basis === 'title' ? '초록이 없어 제목 기준 · AI 정리' : '초록 기준 · AI 정리' })),
+        h('h3', null, '한글 요약', ai.summary_basis === 'title' ? h('span', { class: 'note', text: ' (초록이 없어 제목 기준)' }) : null),
         h('dl', { class: 'info paper-dl' }, NAMES.filter(function (n) { return sum[n[0]]; }).map(function (n) {
           return [h('dt', { text: n[1] }), h('dd', { text: sum[n[0]] })];
         }))));
@@ -370,7 +367,7 @@
         return [h('dt', { text: x.label, title: x.head || '' }), h('dd', { text: x.text })];
       })) : h('div', { class: 'doc-body', lang: 'en', text: abstract });
       if (parts.length) parts.push(h('details', { class: 'paper-orig-wrap' }, h('summary', { text: '초록 원문 보기 (PubMed, 영어)' }), orig));
-      else parts.push(h('div', null, h('h3', null, '초록 ', h('span', { class: 'note', text: 'PubMed 원문 · 한글 번역·요약은 관리자가 Claude 앱으로 정리하면 보입니다' })), orig));
+      else parts.push(h('div', null, h('h3', { text: '초록' }), orig));
     }
     return parts.length ? h('div', { class: 'paper-body' }, parts) : null;
   };
@@ -481,7 +478,7 @@
   /* 2026-12-14 속도: 화면을 옮겨도 5분 안에 같은 조회는 다시 받지 않음 (이 탭 안에서만, 브라우저 sessionStorage)
      - 새로고침(F5)하면 새로 받음 · 무엇이든 바꾸면(admin_*·저장·삭제) 모두 비움 · 같은 조회가 동시에 두 번 나가지 않게 묶음 */
   var CACHE_MS = 5 * 60e3, CK = 'dfind-c:';
-  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai)$/;
+  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai|research_signals)$/;
   var reloaded = (function () {
     try { var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
   })();
@@ -793,13 +790,13 @@
     var h = D.h;
     var el = h('section', { class: 'card paper-ai-card', 'aria-labelledby': 'pai-h' });
     var isAdmin = D.role === 'admin';
+    if (!isAdmin) { el.hidden = true; return el; }  // 정리 현황은 관리자에게만
     (async function () {
       var s;
       try { s = await D.rpc('dash_paper_ai_status'); } catch (e) { el.hidden = true; return; }  // SQL 전이면 숨김
       if (!s) { el.hidden = true; return; }
       D.set(el,
-        h('div', { class: 'card-head' }, h('h2', { id: 'pai-h', text: '학술 논문 정리' }),
-          h('span', { class: 'note', text: '핵심 키워드·관련도 = 규칙 판정(바로) · 제목 번역·배경/방법/결과 요약 = Claude 앱 정리' })),
+        h('div', { class: 'card-head' }, h('h2', { id: 'pai-h', text: '학술 논문 정리' })),
         h('div', { class: 'pai-row' },
           h('span', { class: 'pai-stat' }, h('b', { text: D.num(s.done) }), ' / ' + D.num(s.total) + '건 번역·요약됨'),
           s.pending ? h('span', { class: 'badge warn', text: '번역 전 ' + D.num(s.pending) }) : h('span', { class: 'badge rel rel-high', text: '모두 정리됨' }),
@@ -848,9 +845,9 @@
     var el = D.h('section', { class: 'card mail-send', 'aria-labelledby': 'mail-send-h' },
       D.h('div', { class: 'card-head' }, D.h('h2', { id: 'mail-send-h', text: o.inline ? '메일 보내기' : '메일 리포트 전송' }),
         o.inline
-          ? D.h('span', { class: 'note' }, '메일 내용 = 오늘 SUMMARY 화면 (네이버 검색 기사 제외) · ',
+          ? D.h('span', { class: 'note' }, '메일 내용 = 오늘 SUMMARY 화면 · ',
               D.h('a', { href: D.root + 'index.html?send=1', text: '메일 내용 미리보기 →' }))
-          : D.h('span', { class: 'note', text: '아래 SUMMARY 화면이 그대로 메일 내용입니다 (결론 · 주목 기업 · 분야별 소식, 네이버 검색 기사 제외)' }),
+          : D.h('span', { class: 'note', text: '아래 SUMMARY 화면이 그대로 메일 내용입니다' }),
         o.inline ? null : D.h('a', { class: 'btn small right', href: D.root + 'index.html', text: '닫기' })),
       D.h('div', { class: 'mail-send-row' },
         D.h('div', { class: 'mail-fact' }, D.h('span', { class: 'note', text: '보내는 날' }), dayEl),

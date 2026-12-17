@@ -26,13 +26,13 @@
     // 평가 기준 (아래로): 항목마다 기준과 배점
     h('section', { class: 'card', 'aria-labelledby': 'crit-h' },
       h('div', { class: 'card-head' }, h('h2', { id: 'crit-h', text: '평가 기준' }),
-        h('span', { class: 'note', text: '4가지 항목 합계 100점 · 기업 줄의 ▸ 를 누르면 그 기업이 어떤 기준을 채웠는지 봅니다' }), D.badge('임시 계산 v0 · 배점 확정 전', 'warn')),
+        h('span', { class: 'note', text: '4가지 항목 합계 100점 · 기업 줄의 ▸ 를 누르면 그 기업이 어떤 기준을 채웠는지 봅니다' })),
       h('div', { class: 'crit' }, CRIT.map(function (c) {
         return h('div', { class: c.cls }, h('div', { class: 'crit-head' }, h('span', { text: c.name }), h('span', { class: 'crit-max', text: c.max + '점' })),
           h('p', { class: 'note', text: c.desc }),
-          h('ul', null, c.rules.map(function (x) { return h('li', null, x.label + ' ', h('b', { text: '+' + x.pts }), x.todo ? h('span', { class: 'note', text: ' (보류 · THE VC 제휴 필요)' }) : null); })));
+          h('ul', null, c.rules.map(function (x) { return h('li', null, x.label + ' ', h('b', { text: '+' + x.pts }), x.todo ? h('span', { class: 'note', text: ' (반영 전)' }) : null); })));
       })),
-      h('p', { class: 'note', text: '이머디·식약처·NECA·DART 수집 결과로 계산합니다. 투자 단계(시리즈 A~B)는 THE VC 가 약관상 자동 수집을 막아 보류 중입니다 (제휴하면 반영).' })));
+      h('p', { class: 'note', text: '이머디·식약처·NECA·DART 정보로 계산합니다.' })));
 
   function save() { var q = new URLSearchParams(location.search); q.set('date', st.asOf); history.replaceState(null, '', '?' + q.toString()); }
 

@@ -26,6 +26,7 @@
   var tiles = h('section', { class: 'tiles', 'aria-label': '분야별 건수' });
   var kindTiles = h('section', { class: 'card', 'aria-labelledby': 'kinds-h' });
   var signals = h('section', { class: 'card', 'aria-labelledby': 'sig-h' });
+  var research = h('section', { class: 'card', 'aria-labelledby': 'rs-h' });  // 2026-12-17 핵심시장 연구 동향 (주제별 학술 논문)
   var top = h('section', { class: 'card', 'aria-labelledby': 'top-h' });
   var news = h('section', { class: 'card', 'aria-labelledby': 'news-h' });
   var fields = h('section', { class: 'card', 'aria-labelledby': 'fld-h' });  // 2026-12-14 인허가·연구·공시·조달 새 소식
@@ -37,8 +38,8 @@
   var sendBar = D.role === 'admin' && new URLSearchParams(location.search).get('send') === '1' ? D.mailSendBar() : null;
   D.set(main, sendBar,
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
-      h('p', { class: 'sub' }, h('span', { class: 'greet-notice', text: '사내 전용 · 보기 전용 · 메일 수신자·발송 이력은 표시하지 않음' })), subEl, pastEl)),
-    bar, conclCard, tiles, signals, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
+      subEl, pastEl)),
+    bar, conclCard, tiles, signals, research, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
   var loadSeq = 0;  // 날짜를 바꾸면 이전 결과는 버림 (bar.start 가 바로 load 를 부르므로 먼저 둠)
   bar.start();
 
@@ -53,7 +54,7 @@
     subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
-    [concl, sense, tiles, kindTiles, signals, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
+    [concl, sense, tiles, kindTiles, signals, research, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
 
     // 2026-12-14 속도: 다 올 때까지 기다리지 않고, 온 것부터 칸마다 그림 (다른 날짜를 고르면 이전 결과는 버림)
     var my = ++loadSeq;
@@ -63,6 +64,7 @@
     var pScores = settle(D.rpc('dash_company_scores', { p_as_of: d }));
     var pFeed = settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 }));
     var pSignals = settle(D.rpc('dash_market_signals', { p_date: d }));
+    var pResearch = settle(D.rpc('dash_research_signals', { p_date: d, p_days: 30 }));
     var pKwNews = settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 }));  // 시그널 근거 보기
     var pNews = settle(D.rpc('dash_summary_news', { p_from: feedFrom, p_to: d }));  // 분야별 주요 소식 (뉴스 탭 분류, 숫자 칸과 같은 기간)
     var pBrief = pDaily.then(function (x) { return x.ok ? D.briefOf(x.v) : null; });
@@ -76,6 +78,7 @@
       }
     });
     when([pSignals, pKwNews, pBrief], function (sg, kn, brief) { drawSignals(sg, kn, brief, d); });
+    when([pResearch], function (rs) { drawResearch(rs); });
     when([pScores], function (sc) { drawTop(sc); });
     when([pFeed], function (f) { drawFields(f, feedFrom, d); });
     when([pNews], function (n) { drawNews(n, feedFrom, d); });
@@ -147,11 +150,9 @@
   function wd(s) { return '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()]; }
   function drawConclusions(rr, brief, d, range) {
     var row = rr.ok ? rr.v : null;
-    var m = row && row.model;
-    var how = m === 'claude-app' ? '담당자가 Claude 앱으로 정리' : m && m !== 'rule-based' ? 'Claude 가 정리' : row ? '규칙 방식 자동 정리 (Claude 결론을 입력하면 바뀜)' : '';
     var head = h('div', { class: 'brief-head' }, h('h2', { id: 'concl-h', class: 'pill-h' }, h('span', { class: 'concl-pill', text: '오늘의 결론' })),
       h('span', { class: 'note', text: d + ' (' + wd(d) + ') · 최근 7일(' + D.fmt(D.addDays(d, -6)) + '~' + D.fmt(d) + ') vs 직전 7일(' +
-        D.fmt(D.addDays(d, -13)) + '~' + D.fmt(D.addDays(d, -7)) + '), D*Find DB 기준' + (how ? ' · ' + how : '') + ' · 네이버 검색 기사 제외' }));
+        D.fmt(D.addDays(d, -13)) + '~' + D.fmt(D.addDays(d, -7)) + ')' }));
     var mk = makeButton(d, row, range);
     if (mk) head.appendChild(mk);
     if (!rr.ok) { D.set(concl, head, D.fail(rr.e)); return; }
@@ -231,7 +232,7 @@
   // 떠오르는 핵심시장 시그널: 숫자는 DB(최근 7일 vs 직전 7일 기사 수), 한 줄 해석·주요 기업은 Claude 결론
   function drawSignals(rs, rn, brief, d) {
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'sig-h', text: '떠오르는 핵심시장 시그널' }),
-      h('span', { class: 'note', text: '핵심 키워드 5개 · 최근 7일 vs 직전 7일 · 네이버 검색·칼럼·주가 기사 제외' }),
+      h('span', { class: 'note', text: '최근 7일 vs 직전 7일' }),
       h('a', { class: 'right', href: 'market.html', text: '뉴스에서 보기 ›' }));
     if (!rs.ok) { D.set(signals, head, D.fail(rs.e)); return; }
     var by = {};
@@ -261,6 +262,33 @@
       kws.length ? h('div', { class: 'today-kw' }, h('b', { text: '오늘의 키워드' }), kws.map(function (k) { return h('span', { class: 'kw-chip', text: k.charAt(0) === '#' ? k : '#' + k }); })) : null);
   }
 
+  /* 핵심시장 연구 동향: 시그널 주제마다 최근 30일 학술 논문 (관련도 높음·중간 건수와 3건) */
+  function drawResearch(r) {
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'rs-h', text: '핵심시장 연구 동향' }),
+      h('span', { class: 'note', text: '최근 30일 학술 논문 · 주제와 관련도 높음·중간' }),
+      h('a', { class: 'right', href: 'research.html', text: '연구·과제에서 보기 ›' }));
+    if (!r.ok) {
+      if (/dash_research_signals|PGRST202/.test((r.e && (r.e.message || r.e.code)) || '')) { research.hidden = true; return; }  // SQL 전
+      D.set(research, head, D.fail(r.e)); return;
+    }
+    var v = r.v || {}, topics = v.topics || [];
+    research.hidden = false;
+    D.set(research, head,
+      h('div', { class: 'sigs rsigs' }, topics.map(function (t) {
+        var n = Number(t.high) + Number(t.mid);
+        return h('div', { class: 'sig ' + kwClass(t.topic, t.sort_order) },
+          h('h3', { text: t.topic }),
+          h('p', { class: 'rs-count' }, h('b', { text: '논문 ' + n + '건' }),
+            n ? h('span', { class: 'note', text: ' (높음 ' + t.high + ' · 중간 ' + t.mid + ')' }) : null),
+          t.items.length ? h('ul', { class: 'rs-list' }, t.items.map(function (x) {
+            return h('li', null,
+              h('a', { href: D.itemHref(x.item_key), lang: x.translated ? 'ko' : 'en', text: D.clean(x.title).slice(0, 70) + (D.clean(x.title).length > 70 ? '…' : '') }),
+              h('span', { class: 'note' }, D.relBadge(x.relevance), ' ' + [D.fmt(x.item_date), x.company].filter(Boolean).join(' · ')));
+          })) : h('p', { class: 'sig-line note', text: '관련 논문 없음' }));
+      })),
+      h('p', { class: 'note rs-foot' }, '같은 기간 학술 논문 ' + D.num(v.total || 0) + '건 · 임상시험 승인 ' + D.num(v.trials || 0) + '건'));
+  }
+
   function drawTop(r) {
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'top-h', text: '주목 기업' }), h('span', { class: 'note', text: '조기 발굴 점수 상위 6곳' }),
       h('a', { class: 'right', href: 'radar.html', text: '기업 레이더 전체' }));
@@ -275,7 +303,7 @@
         h('div', { class: 'scoreline' }, h('b', { text: c.total }), h('span', { class: 'note', text: '/ 100' }),
           h('span', { class: 'meter small' }, D.width(h('span', { class: 'b1' }), c.total)), delta(c.delta)),
         h('span', { class: 'note', text: c.recent_signal ? '최근 ' + c.recent_signal + ' · ' + D.fmt(c.recent_date) : '최근 신호 없음' }));
-    })), h('p', { class: 'note', text: '점수는 임시 계산(v0)입니다. 기준은 기업 레이더 화면에 있습니다.' }));
+    })));
   }
   function delta(n) {
     if (n > 0) return h('span', { class: 'delta-up', text: '▲ ' + n });
@@ -290,7 +318,7 @@
         h('span', { class: 'note', text: '최근 7일 기사 ' + x.articles_now + '건 (지난주 ' + x.articles_prev + ') · 많이 보도된 순' }),
         h('button', { type: 'button', class: 'btn small right', text: '닫기', onclick: function () { dlg.close(); } })),
       ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights)) : null,
-      ai.evidence ? h('p', { class: 'note', text: 'Claude 가 본 근거: ' + ai.evidence }) : null,
+      ai.evidence ? h('p', { class: 'note', text: '근거: ' + ai.evidence }) : null,
       h('ul', { class: 'ev-list' }, list.map(function (n) {
         var at = D.briefHref(n.item_key, n.url, n.company_id) || {};
         at.text = D.clean(n.title) || '(제목 없음)';

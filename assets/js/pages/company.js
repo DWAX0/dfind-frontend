@@ -118,7 +118,7 @@
             .map(function (x, i) { return h('th', { scope: 'col', class: i === 0 ? 'w-star' : null }, i === 0 ? h('span', { class: 'sr', text: '관심' }) : x); }))),
           h('tbody', null, shown.map(row)))) : D.empty('조건에 맞는 기업이 없습니다.'),
         pages > 1 ? pager(pages) : null,
-        h('p', { class: 'note', text: '연관성 = 조기 발굴 점수(v0, 100점 만점). 기업명을 누르면 자세히 봅니다.' }));
+        h('p', { class: 'note', text: '연관성 = 조기 발굴 점수(100점 만점). 기업명을 누르면 자세히 봅니다.' }));
     }
     function pager(pages) {
       function go(i) { st.page = i; draw(); card.scrollIntoView({ block: 'start' }); }

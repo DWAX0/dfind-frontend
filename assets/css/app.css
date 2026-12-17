@@ -1497,3 +1497,10 @@ dd.pre-line { white-space: pre-line; }
 .paper-ai-card .pai-stat b { font-size: 1.25rem; }
 .paper-ai-card .pai-row .btn { margin-left: auto; }
 .paper-preview { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+/* SUMMARY 핵심시장 연구 동향 */
+.rsigs .rs-count { margin: 0 0 6px; font-size: 0.92rem; }
+.rs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rs-list li { display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; line-height: 1.45; }
+.rs-list a { color: inherit; }
+.rs-list .badge.rel { font-size: 0.72rem; padding: 0 6px; }
+.rs-foot { margin: 10px 0 0; }
