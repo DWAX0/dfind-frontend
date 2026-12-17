@@ -1,28 +1,26 @@
-/* 관리자 › 논문 정리 입력 (2026-12-17, API 비용 없이 Claude 앱으로)
+/* 관리자 › 오늘의 결론 입력 › [학술 논문 정리] 탭 (2026-12-17, API 비용 없이 Claude 앱으로)
    ① 아직 정리 안 된 학술 논문(최근 것부터)을 담은 글 복사 → ② Claude 앱에 붙여넣기 → ③ 받은 답(JSON)을 붙여넣고 저장
    저장하면 제목 번역 · 배경/방법/결과 한글 요약 · 핵심 키워드 · 핵심시장 관련도가 연구·과제 화면에 보임 (model = claude-app)
    글 만들기·저장은 DB 함수(admin_paper_prompt · admin_save_paper_ai)가 함 */
-(async function () {
+D.paperInputView = function () {
   'use strict';
-  var main = await D.boot('paper-input', { admin: true });
-  if (!main) return;
   var h = D.h;
+  var root = h('div', { class: 'paper-input' });
   var prompt = null;  // { text, count, pending }
 
   var msg = h('p', { class: 'notice', role: 'status', hidden: true });
   var size = h('select', { class: 'input', id: 'pp-size', 'aria-label': '한 번에 넣을 논문 수' },
     [['10', '10건'], ['15', '15건 (보통)'], ['20', '20건'], ['30', '30건']].map(function (x) { return h('option', { value: x[0], text: x[1], selected: x[0] === '15' }); }));
-  var promptBox = h('textarea', { class: 'input', id: 'prompt', rows: '10', readonly: true, 'aria-label': 'Claude 에 붙여넣을 글' });
-  var answer = h('textarea', { class: 'input', id: 'answer', rows: '9', placeholder: '{ "papers": [ { "id": 123, "title_ko": "…", "keywords": [ … ], "summary": { … }, "relevance": { … } } ] }' });
+  var promptBox = h('textarea', { class: 'input', id: 'pp-prompt', rows: '10', readonly: true, 'aria-label': 'Claude 에 붙여넣을 글' });
+  var answer = h('textarea', { class: 'input', id: 'pp-answer', rows: '9', placeholder: '{ "papers": [ { "id": 123, "title_ko": "…", "keywords": [ … ], "summary": { … }, "relevance": { … } } ] }' });
   var preview = h('div');
   var countNote = h('span', { class: 'note' });
   function say(text, kind) { msg.hidden = false; msg.className = 'notice ' + (kind || 'info'); msg.textContent = text; }
   size.addEventListener('change', load);
 
-  D.set(main,
-    D.header('논문 정리 입력', 'API 비용 없이, 회사에서 쓰는 Claude 앱으로 학술 논문 제목 번역·배경/방법/결과 요약·핵심 키워드·관련도를 정리해 저장합니다', { admin: true }),
+  D.set(root,
     msg,
-    h('p', { class: 'note', text: '정리하기 전에도 연구·과제 화면에는 핵심 키워드와 관련도가 규칙(제목·초록 낱말)으로 바로 보입니다. 여기서 Claude 정리를 저장하면 그 논문은 Claude 결과로 바뀝니다.' }),
+    h('p', { class: 'note', text: '학술 논문 제목 번역 · 배경/방법/결과 한글 요약 · 핵심 키워드 · 핵심시장 관련도를 Claude 앱으로 정리해 저장합니다. 정리하기 전에도 연구·과제 화면에는 핵심 키워드와 관련도가 규칙(제목·초록 낱말)으로 바로 보이고, 여기서 저장한 논문은 Claude 결과로 바뀝니다.' }),
     h('section', { class: 'card' },
       h('div', { class: 'card-head' }, h('h2', { text: '① Claude 에 붙여넣을 글 복사' }), countNote),
       h('div', { class: 'crawl-run-row' }, h('label', { class: 'field', for: 'pp-size' }, '한 번에 넣을 논문', size)),
@@ -34,9 +32,9 @@
       promptBox),
     h('section', { class: 'card' },
       h('h2', { text: '② Claude 앱에 붙여넣고 보내기 → ③ 받은 답(JSON)을 아래에 붙여넣기' }),
-      h('label', { class: 'field', for: 'answer' }, 'Claude 가 준 답 (JSON 그대로, ```json 표시가 있어도 됨)', answer),
+      h('label', { class: 'field', for: 'pp-answer' }, 'Claude 가 준 답 (JSON 그대로, ```json 표시가 있어도 됨)', answer),
       preview,
-      h('div', { class: 'chips' }, h('button', { type: 'button', class: 'btn primary', text: '저장하기', onclick: save }))));
+      h('div', { class: 'chips' }, h('button', { type: 'button', class: 'btn primary', text: '논문 정리 저장', onclick: save }))));
   var timer = null;
   answer.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(drawPreview, 400); });
   load();
@@ -111,4 +109,5 @@
       load();
     } catch (e) { say('저장하지 못했습니다: ' + ((e && e.message) || e), 'error'); }
   }
-})();
+  return root;
+};

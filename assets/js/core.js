@@ -565,7 +565,6 @@
     { label: '메일 관리', items: [['mail', '메일 리포트', 'mail.html', I.mail], ['summary-input', '오늘의 결론 입력', 'admin-summary.html', I.pen, null, 'admin'],
       ['recipients', '메일 수신자', 'admin-recipients.html', I.users, null, 'admin']] },
     { label: '수집 관리', items: [['status', '수집 현황', 'status.html', I.status], ['settings', '기준 정보', 'admin-settings.html', I.gear, null, 'admin'],
-      ['paper-input', '논문 정리 입력', 'admin-paper.html', I.research, null, 'admin'],
       ['logs', '로그 관리', 'admin-logs.html', I.log, null, 'admin']] },
     { label: '관리자', admin: true, items: [['users', '사용자 관리', 'admin-users.html', I.users]] }
   ];
@@ -789,7 +788,7 @@
       msg);
   };
 
-  /* 2026-12-17 연구·과제 '학술 논문 정리' 칸: Claude 정리된 건수 · 관리자는 [Claude 앱으로 정리하기] (API 없이, 논문 정리 입력 화면) */
+  /* 2026-12-17 연구·과제 '학술 논문 정리' 칸: Claude 정리된 건수 · 관리자는 [Claude 앱으로 정리하기] (API 없이, 오늘의 결론 입력 › 학술 논문 정리 탭) */
   D.paperAiCard = function () {
     var h = D.h;
     var el = h('section', { class: 'card paper-ai-card', 'aria-labelledby': 'pai-h' });
@@ -804,7 +803,7 @@
         h('div', { class: 'pai-row' },
           h('span', { class: 'pai-stat' }, h('b', { text: D.num(s.done) }), ' / ' + D.num(s.total) + '건 번역·요약됨'),
           s.pending ? h('span', { class: 'badge warn', text: '번역 전 ' + D.num(s.pending) }) : h('span', { class: 'badge rel rel-high', text: '모두 정리됨' }),
-          isAdmin ? h('a', { class: 'btn primary', href: D.root + 'pages/admin-paper.html', text: s.pending ? 'Claude 앱으로 정리하기 (' + D.num(s.pending) + '건)' : '논문 정리 입력' }) : null));
+          isAdmin ? h('a', { class: 'btn primary', href: D.root + 'admin-summary.html?tab=paper', text: s.pending ? 'Claude 앱으로 정리하기 (' + D.num(s.pending) + '건)' : '논문 정리 화면' }) : null));
     })();
     return el;
   };

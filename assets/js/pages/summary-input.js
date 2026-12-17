@@ -20,8 +20,25 @@
 
   var autoBox = h('div', { class: 'mail-over-tiles one' }, D.mailAutoStatus());
   var bar = D.periodBar({ dayOnly: true, onChange: function (r) { day = r.to; load(); } });
+  // 탭: [오늘의 결론] [학술 논문 정리] (2026-12-17, 논문 정리도 같은 메뉴에서 · ?tab=paper)
+  var tab = new URLSearchParams(location.search).get('tab') === 'paper' ? 'paper' : 'brief';
+  var tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Claude 앱으로 정리할 것' });
+  var briefPanel = h('div', { role: 'tabpanel', class: 'stack' });
+  var paperPanel = h('div', { role: 'tabpanel', class: 'stack' });
+  function drawTabs() {
+    D.set(tabs, [['brief', '오늘의 결론'], ['paper', '학술 논문 정리']].map(function (t) {
+      return h('button', { type: 'button', class: 'tab', role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', text: t[1],
+        onclick: function () { tab = t[0]; var q = new URLSearchParams(location.search); q.set('tab', tab); history.replaceState(null, '', '?' + q); drawTabs(); } });
+    }));
+    briefPanel.hidden = tab !== 'brief';
+    paperPanel.hidden = tab !== 'paper';
+    if (tab === 'paper' && !paperPanel.firstChild) paperPanel.appendChild(D.paperInputView());
+  }
   D.set(main,
-    D.header('오늘의 결론 입력', 'API 비용 없이, 회사에서 쓰는 Claude 앱으로 결론(프롬프트 v3)을 만들어 저장합니다', { admin: true }),
+    D.header('오늘의 결론 입력', 'API 비용 없이, 회사에서 쓰는 Claude 앱으로 오늘의 결론(프롬프트 v3)과 학술 논문 정리를 만들어 저장합니다', { admin: true }),
+    tabs, briefPanel, paperPanel);
+  drawTabs();
+  D.set(briefPanel,
     bar, msg,
     autoBox,
     h('p', { class: 'note', text: '메일 자동 발송 규칙: 예약 시각 전에 오늘의 결론을 저장하면 그 시각에 자동 발송 · 저장하지 않으면 자동 발송은 보류되고 메일 리포트에서 직접 보냅니다.' }),
