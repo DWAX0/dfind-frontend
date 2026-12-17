@@ -210,8 +210,13 @@
     loadWeeks();
 
     var weekCounts = null;  // 서버에서 센 주차별 건수 { 'from|to': {n, nNew} }
+    var weekExtra = null;   // 화면별 덧붙임 건수 (공시·조달: 나라장터 조달 진행 건수) { 'from|to': n }
     async function loadWeeks() {
       var mon = wkMonday(D.today());
+      if (o.weekExtra) {
+        o.weekExtra.count(D.addDays(mon, -56), D.addDays(mon, 6))
+          .then(function (fn) { weekExtra = fn; drawWeeks(); }, function () { weekExtra = null; });
+      }
       // 2026-12-14 속도: 서버에서 셈 (전에는 9주치 정보를 최대 5000건 받아 화면에서 셈). SQL 이 아직이면 예전 방식
       try {
         var wk = await D.rpc('dash_feed_weeks', Object.assign({ p_monday: mon, p_weeks: 9, p_category: o.category || null, p_news: o.news || null,
@@ -257,7 +262,9 @@
         return h('button', { type: 'button', class: 'wk' + (k === 0 ? ' now' : '') + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false',
           onclick: function () { panel.setRange(a, b); } },
           h('span', { class: 'wk-top' }, h('b', { text: (k === 0 ? '이번 주 · ' : '') + wkNum(a) + '주차' }), h('small', { text: wkMd(a) + '–' + wkMd(b) })),
-          h('span', { class: 'wk-cnt' }, h('span', { class: 'wk-n', text: inWeek.length + '건' }), nNew ? h('span', { class: 'wk-new', text: 'NEW ' + nNew }) : null));
+          h('span', { class: 'wk-cnt' }, h('span', { class: 'wk-n', text: (o.weekExtra ? o.weekExtra.mainLabel + ' ' : '') + inWeek.length + '건' }),
+            weekExtra ? h('span', { class: 'wk-n wk-extra', text: o.weekExtra.label + ' ' + weekExtra(a, b) + '건' }) : null,
+            nNew ? h('span', { class: 'wk-new', text: 'NEW ' + nNew }) : null));
       }));
     }
 

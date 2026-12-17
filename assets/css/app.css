@@ -1531,3 +1531,4 @@ dd.pre-line { white-space: pre-line; }
 .gp-steps li.todo b { color: var(--muted); font-weight: 600; }
 .gp-extra { margin-top: 2px; color: var(--ink2); }
 @media (max-width: 700px) { .gp-steps { grid-template-columns: 1fr; gap: 6px; } .gp-steps li { padding: 0 0 0 20px; } .gp-steps li::before { display: none; } .gp-dot { top: 3px; } }
+.wk-side .wk-extra { color: var(--muted); font-weight: 600; }

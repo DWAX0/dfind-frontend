@@ -16,7 +16,13 @@
     if (n >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만원';
     return n.toLocaleString('ko-KR') + '원';
   }
-  function day(ts) { return ts ? D.fmt(String(ts).slice(0, 10)) : ''; }
+  // 시각 → 한국 날짜 (YYYY-MM-DD). 날짜만 온 값은 그대로
+  function kstDay(t) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(t))) return String(t);
+    var d = new Date(new Date(t).getTime() + 9 * 3600e3);
+    return d.toISOString().slice(0, 10);
+  }
+  function day(ts) { return ts ? D.fmt(kstDay(ts)) : ''; }
   function ago(ts) { return ts && new Date(ts) <= new Date(); }
 
   function steps(x) {
@@ -102,7 +108,18 @@
     kindNotes: { '자금 조달': 'DART · 유상증자·사채', '계약·수주': 'DART · 단일판매·공급계약', '지배구조': 'DART · 최대주주·합병·출자', '실적': 'DART · 잠정실적·정기보고서',
                  '기타 공시': 'DART' },
     after: function () { return D.g2bProcessCard(); },
-    weeksSkipOrigin: 'g2b',  // 주차별 건수도 공시만 (나라장터는 아래 칸에서)
+    weeksSkipOrigin: 'g2b',  // 주차별 '공시' 건수는 DART 만, '조달' 건수는 아래 진행 칸과 같은 기준으로 따로
+    weekExtra: {
+      mainLabel: '공시', label: '조달',
+      // 9주치 진행 건을 한 번 받아, 주마다 그 주에 어느 단계든 있는 건을 셈 (그 주를 누르면 아래 칸에 나오는 건수와 같음)
+      count: async function (from, to) {
+        var rows = await D.rpc('dash_g2b_process', { p_from: from, p_to: to, p_query: null, p_limit: 1000 });
+        var dates = (rows || []).map(function (x) {
+          return [x.notice_at, x.award && x.award.at, x.contract && x.contract.date].filter(Boolean).map(function (t) { return kstDay(t); });
+        });
+        return function (a, b) { return dates.filter(function (ds) { return ds.some(function (d) { return d >= a && d <= b; }); }).length; };
+      }
+    },
     searchHint: '기업·공시명·공고명', emptyText: '이 기간에 공시가 없습니다.'
   });
 })();
