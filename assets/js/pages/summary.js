@@ -26,7 +26,6 @@
   var tiles = h('section', { class: 'tiles', 'aria-label': '분야별 건수' });
   var kindTiles = h('section', { class: 'card', 'aria-labelledby': 'kinds-h' });
   var signals = h('section', { class: 'card', 'aria-labelledby': 'sig-h' });
-  var research = h('section', { class: 'card', 'aria-labelledby': 'rs-h' });  // 2026-12-17 핵심시장 연구 동향 (주제별 학술 논문)
   var top = h('section', { class: 'card', 'aria-labelledby': 'top-h' });
   var news = h('section', { class: 'card', 'aria-labelledby': 'news-h' });
   var fields = h('section', { class: 'card', 'aria-labelledby': 'fld-h' });  // 2026-12-14 인허가·연구·공시·조달 새 소식
@@ -39,7 +38,7 @@
   D.set(main, sendBar,
     h('header', { class: 'top' }, h('div', { class: 'grow' }, titleEl,
       subEl, pastEl)),
-    bar, conclCard, tiles, signals, research, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
+    bar, conclCard, tiles, signals, top, fields, news);  // 종류별 건수(kindTiles)는 정보가 쌓일 때까지 숨김
   var loadSeq = 0;  // 날짜를 바꾸면 이전 결과는 버림 (bar.start 가 바로 load 를 부르므로 먼저 둠)
   bar.start();
 
@@ -54,7 +53,7 @@
     subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
-    [concl, sense, tiles, kindTiles, signals, research, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
+    [concl, sense, tiles, kindTiles, signals, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
 
     // 2026-12-14 속도: 다 올 때까지 기다리지 않고, 온 것부터 칸마다 그림 (다른 날짜를 고르면 이전 결과는 버림)
     var my = ++loadSeq;
@@ -77,8 +76,7 @@
         subEl.textContent += ' ' + D.num(total) + '건';
       }
     });
-    when([pSignals, pKwNews, pBrief], function (sg, kn, brief) { drawSignals(sg, kn, brief, d); });
-    when([pResearch], function (rs) { drawResearch(rs); });
+    when([pSignals, pKwNews, pBrief, pResearch], function (sg, kn, brief, rs) { drawSignals(sg, kn, brief, d, rs); });
     when([pScores], function (sc) { drawTop(sc); });
     when([pFeed], function (f) { drawFields(f, feedFrom, d); });
     when([pNews], function (n) { drawNews(n, feedFrom, d); });
@@ -115,8 +113,7 @@
   var fieldOpen = {};
   function drawFields(r, from, to) {
     var q = '?per=range&from=' + from + '&to=' + to;
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'fld-h', text: '분야별 새 소식' }),
-      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 말고 출처에서 바로 온 정보 · 묶음마다 최신 5건' }));
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'fld-h', text: '분야별 새 소식' }));
     if (!r.ok) { D.set(fields, head, D.fail(r.e)); return; }
     var rows = r.v.filter(function (f) { return f.item_date >= from && f.item_date <= to; });
     var secs = FIELD_GROUPS.map(function (g) {
@@ -150,9 +147,7 @@
   function wd(s) { return '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()]; }
   function drawConclusions(rr, brief, d, range) {
     var row = rr.ok ? rr.v : null;
-    var head = h('div', { class: 'brief-head' }, h('h2', { id: 'concl-h', class: 'pill-h' }, h('span', { class: 'concl-pill', text: '오늘의 결론' })),
-      h('span', { class: 'note', text: d + ' (' + wd(d) + ') · 최근 7일(' + D.fmt(D.addDays(d, -6)) + '~' + D.fmt(d) + ') vs 직전 7일(' +
-        D.fmt(D.addDays(d, -13)) + '~' + D.fmt(D.addDays(d, -7)) + ')' }));
+    var head = h('div', { class: 'brief-head' }, h('h2', { id: 'concl-h', class: 'pill-h' }, h('span', { class: 'concl-pill', text: '오늘의 결론' })));
     var mk = makeButton(d, row, range);
     if (mk) head.appendChild(mk);
     if (!rr.ok) { D.set(concl, head, D.fail(rr.e)); return; }
@@ -179,7 +174,7 @@
         note ? h('span', { class: 'tile-note', text: note }) : null);
     };
     tiles.classList.add('tiles-news');
-    D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, '전날~당일 · 같은 기사 묶음은 1건', ' tile-all'),
+    D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, '전날~당일', ' tile-all'),
       NEWS_TILE_KINDS.map(function (k) { return tile(k, n[k] || 0, 'market.html' + q + '&kind=' + encodeURIComponent(k)); }));
   }
 
@@ -230,10 +225,25 @@
   }
 
   // 떠오르는 핵심시장 시그널: 숫자는 DB(최근 7일 vs 직전 7일 기사 수), 한 줄 해석·주요 기업은 Claude 결론
-  function drawSignals(rs, rn, brief, d) {
+  /* 핵심시장 시그널: 주제마다 [뉴스] 최근 7일 기사 흐름 + [논문] 최근 30일 학술 논문 (2026-12-17 연구 동향을 합침) */
+  function drawSignals(rs, rn, brief, d, rr) {
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'sig-h', text: '떠오르는 핵심시장 시그널' }),
-      h('span', { class: 'note', text: '최근 7일 vs 직전 7일' }),
-      h('a', { class: 'right', href: 'market.html', text: '뉴스에서 보기 ›' }));
+      h('span', { class: 'right sig-links' }, h('a', { href: 'market.html', text: '뉴스 ›' }), h('a', { href: 'research.html', text: '논문 ›' })));
+    var paperBy = {};
+    if (rr && rr.ok && rr.v) (rr.v.topics || []).forEach(function (t) { paperBy[t.topic] = t; });
+    function papers(k) {
+      var t = paperBy[k];
+      if (!rr || !rr.ok || !rr.v) return null;  // SQL 전이면 논문 칸 없음
+      var n = t ? Number(t.high) + Number(t.mid) : 0;
+      return h('div', { class: 'sig-part sig-paper' },
+        h('p', { class: 'sig-label' }, h('span', { class: 'src-tag paper', text: '논문' }), h('b', { text: ' ' + n + '건' }),
+          n ? h('span', { class: 'note', text: ' (관련 높음 ' + t.high + ' · 중간 ' + t.mid + ')' }) : null),
+        t && t.items.length ? h('ul', { class: 'rs-list' }, t.items.slice(0, 2).map(function (x) {
+          var title = D.clean(x.title);
+          return h('li', null, h('a', { href: D.itemHref(x.item_key), lang: x.translated ? 'ko' : 'en', text: title.length > 60 ? title.slice(0, 60) + '…' : title }),
+            h('span', { class: 'note' }, D.relBadge(x.relevance), ' ' + [D.fmt(x.item_date), x.company].filter(Boolean).join(' · ')));
+        })) : h('p', { class: 'sig-line note', text: '최근 30일 관련 논문 없음' }));
+    }
     if (!rs.ok) { D.set(signals, head, D.fail(rs.e)); return; }
     var by = {};
     ((brief && brief.market_signals) || []).forEach(function (x) { by[x.keyword] = x; });
@@ -248,49 +258,24 @@
       var comps = (ai.companies && ai.companies.length ? ai.companies : x.companies) || [];
       return h('div', { class: 'sig ' + cls },
         h('h3', { text: x.keyword }),
-        h('p', { class: 'sig-trend ' + tr[1] }, h('b', { text: tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
+        h('div', { class: 'sig-part sig-news' },
+        h('p', { class: 'sig-label sig-trend ' + tr[1] }, h('span', { class: 'src-tag news', text: '뉴스' }), h('b', { text: ' ' + tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
         h('span', { class: 'meter small sig-bar' }, D.width(h('span', { class: 'b1' }), x.articles_now / max * 100)),
         ai.line ? h('p', { class: 'sig-line' }, D.markText(ai.line, ai.highlights))
           : n0 ? h('p', { class: 'sig-line' }, '이번 주 많이 보도된 소식: ', h('a', Object.assign(D.briefHref(n0.item_key, n0.url, n0.company_id) || {}, { text: D.clean(n0.title).slice(0, 50) })))
           : h('p', { class: 'sig-line note', text: '이번 주 새 소식은 없습니다.' }),
         comps.length ? h('p', { class: 'note sig-co', text: comps.join(', ') }) : null,
         (evid[x.keyword] || []).length ? h('button', { type: 'button', class: 'btn small sig-ev', text: '근거 ' + evid[x.keyword].length + '건 보기',
-          onclick: function () { openEvidence(x, ai, evid[x.keyword]); } }) : null);
+          onclick: function () { openEvidence(x, ai, evid[x.keyword]); } }) : null),
+        papers(x.keyword));
     });
     var kws = (brief && brief.today_keywords) || [];
     D.set(signals, head, h('div', { class: 'sigs' }, cols),
       kws.length ? h('div', { class: 'today-kw' }, h('b', { text: '오늘의 키워드' }), kws.map(function (k) { return h('span', { class: 'kw-chip', text: k.charAt(0) === '#' ? k : '#' + k }); })) : null);
   }
 
-  /* 핵심시장 연구 동향: 시그널 주제마다 최근 30일 학술 논문 (관련도 높음·중간 건수와 3건) */
-  function drawResearch(r) {
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'rs-h', text: '핵심시장 연구 동향' }),
-      h('span', { class: 'note', text: '최근 30일 학술 논문 · 주제와 관련도 높음·중간' }),
-      h('a', { class: 'right', href: 'research.html', text: '연구·과제에서 보기 ›' }));
-    if (!r.ok) {
-      if (/dash_research_signals|PGRST202/.test((r.e && (r.e.message || r.e.code)) || '')) { research.hidden = true; return; }  // SQL 전
-      D.set(research, head, D.fail(r.e)); return;
-    }
-    var v = r.v || {}, topics = v.topics || [];
-    research.hidden = false;
-    D.set(research, head,
-      h('div', { class: 'sigs rsigs' }, topics.map(function (t) {
-        var n = Number(t.high) + Number(t.mid);
-        return h('div', { class: 'sig ' + kwClass(t.topic, t.sort_order) },
-          h('h3', { text: t.topic }),
-          h('p', { class: 'rs-count' }, h('b', { text: '논문 ' + n + '건' }),
-            n ? h('span', { class: 'note', text: ' (높음 ' + t.high + ' · 중간 ' + t.mid + ')' }) : null),
-          t.items.length ? h('ul', { class: 'rs-list' }, t.items.map(function (x) {
-            return h('li', null,
-              h('a', { href: D.itemHref(x.item_key), lang: x.translated ? 'ko' : 'en', text: D.clean(x.title).slice(0, 70) + (D.clean(x.title).length > 70 ? '…' : '') }),
-              h('span', { class: 'note' }, D.relBadge(x.relevance), ' ' + [D.fmt(x.item_date), x.company].filter(Boolean).join(' · ')));
-          })) : h('p', { class: 'sig-line note', text: '관련 논문 없음' }));
-      })),
-      h('p', { class: 'note rs-foot' }, '같은 기간 학술 논문 ' + D.num(v.total || 0) + '건 · 임상시험 승인 ' + D.num(v.trials || 0) + '건'));
-  }
-
   function drawTop(r) {
-    var head = h('div', { class: 'card-head' }, h('h2', { id: 'top-h', text: '주목 기업' }), h('span', { class: 'note', text: '조기 발굴 점수 상위 6곳' }),
+    var head = h('div', { class: 'card-head' }, h('h2', { id: 'top-h', text: '주목 기업' }),
       h('a', { class: 'right', href: 'radar.html', text: '기업 레이더 전체' }));
     if (!r.ok) { D.set(top, head, D.fail(r.e)); return; }
     if (!r.v.length) { D.set(top, head, D.empty('점수를 계산할 기업이 없습니다.')); return; }
@@ -343,7 +328,7 @@
   function drawNews(r, from, to) {
     var q = '?per=range&from=' + from + '&to=' + to;
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'news-h', text: '분야별 주요 소식' }),
-      h('span', { class: 'note', text: D.fmt(from) + ' ~ ' + D.fmt(to) + ' · 뉴스 탭 분류 · 우선순위 언론사 기사만 · 분류마다 5건 · 제목을 누르면 언론사 원문(새 창)' }),
+      h('span', { class: 'note', text: '제목을 누르면 언론사 원문(새 창)' }),
       h('a', { class: 'right', href: 'market.html' + q, text: '뉴스 전체 ›' }));
     if (!r.ok) { D.set(news, head, D.fail(r.e)); return; }
     if (!r.v.length) { D.set(news, head, D.empty('이 기간에 우선순위 언론사의 뉴스가 없습니다.')); return; }

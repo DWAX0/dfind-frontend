@@ -29,7 +29,7 @@
     function fire() { save(); var r = bar.range(); o.onSearch({ from: r.from, to: r.to, q: st.q.trim(), kind: st.kind }); }
     function search() { st.q = input.value; fire(); }
     var el = h('section', { class: 'card search-panel', 'aria-label': '조회 조건' },
-      h('div', { class: 'card-head' }, h('h2', { text: '조회' }), h('span', { class: 'note', text: '검색어는 제목·기업명뿐 아니라 본문과 첨부파일 내용까지 찾습니다' })),
+      h('div', { class: 'card-head' }, h('h2', { text: '조회' })),
       bar,
       h('div', { class: 'search-row' },
         h('label', { class: 'field grow', for: 'q' }, '검색어', input),
@@ -199,7 +199,8 @@
     var weekRow = h('div', { class: 'wk-row', role: 'group', 'aria-label': '주차 (이번 주부터 지난 8주)' });
     var weekRows = null;
     // 안내 글(파란 상자)·같은 기사 묶기 규칙은 오른쪽 칸 맨 위에 (왼쪽 주차별 건수와 위쪽을 맞춤)
-    var body = [o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.extra ? o.extra() : null, o.groupable ? D.dupRules() : null, panel.el, tiles, listCard];
+    var after = o.after ? o.after() : null;  // { el, load(r) } 목록 아래 칸 (예: 나라장터 진행)
+    var body = [o.notice ? h('p', { class: 'notice info', text: o.notice }) : null, o.extra ? o.extra() : null, o.groupable ? D.dupRules() : null, panel.el, tiles, listCard, after ? after.el : null];
     D.set(main, D.header(o.title, o.sub, { dot: 'dot-' + (o.dot || o.category), right: h('div', { class: 'group' }, right, allLink) }),
       h('div', { class: 'reg-layout' },
         h('aside', { class: 'card wk-side', 'aria-labelledby': 'wk-side-h' }, h('h2', { id: 'wk-side-h', class: 'wk-side-h', text: '주차별 건수' }),
@@ -213,8 +214,8 @@
       var mon = wkMonday(D.today());
       // 2026-12-14 속도: 서버에서 셈 (전에는 9주치 정보를 최대 5000건 받아 화면에서 셈). SQL 이 아직이면 예전 방식
       try {
-        var wk = await D.rpc('dash_feed_weeks', { p_monday: mon, p_weeks: 9, p_category: o.category || null, p_news: o.news || null,
-          p_today: o.todayChip ? D.today() : null, p_group: !!o.groupable });
+        var wk = await D.rpc('dash_feed_weeks', Object.assign({ p_monday: mon, p_weeks: 9, p_category: o.category || null, p_news: o.news || null,
+          p_today: o.todayChip ? D.today() : null, p_group: !!o.groupable }, o.weeksSkipOrigin ? { p_skip_origin: o.weeksSkipOrigin } : {}));
         weekCounts = {};
         wk.forEach(function (x) { weekCounts[x.day_from + '|' + x.day_to] = { n: Number(x.item_count), nNew: Number(x.new_count) }; });
         weekRows = [];
@@ -268,6 +269,7 @@
     }
     async function load(r) {
       ctx.q = r.q; ctx.kind = r.kind; ctx.shown = 60; ctx.files = {}; ctx.papers = {};
+      if (after && after.load) after.load(r);
       drawWeeks();
       D.set(tiles, D.loading()); D.set(listCard, D.loading());
       try {

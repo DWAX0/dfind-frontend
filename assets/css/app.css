@@ -1497,10 +1497,37 @@ dd.pre-line { white-space: pre-line; }
 .paper-ai-card .pai-stat b { font-size: 1.25rem; }
 .paper-ai-card .pai-row .btn { margin-left: auto; }
 .paper-preview { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
-/* SUMMARY 핵심시장 연구 동향 */
-.rsigs .rs-count { margin: 0 0 6px; font-size: 0.92rem; }
+/* SUMMARY 핵심시장 시그널: 주제마다 [뉴스] + [논문] (2026-12-17) */
+.sig-part { display: flex; flex-direction: column; }
+.sig-paper { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.sig-label { margin: 0 0 6px; font-size: 0.92rem; }
+.src-tag { display: inline-block; font-size: 0.72rem; font-weight: 700; border-radius: 4px; padding: 0 6px; vertical-align: 1px; }
+.src-tag.news { background: var(--market-bg); color: var(--market-fg); }
+.src-tag.paper { background: var(--research-bg); color: var(--research-fg); }
+.sig-links { display: inline-flex; gap: 14px; }
 .rs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .rs-list li { display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; line-height: 1.45; }
 .rs-list a { color: inherit; }
 .rs-list .badge.rel { font-size: 0.72rem; padding: 0 6px; }
-.rs-foot { margin: 10px 0 0; }
+/* 공시·조달: 나라장터 조달 진행 (2026-12-17) */
+.badge.info { background: var(--permit-bg); color: var(--permit-fg); }
+.badge.hosp { background: var(--hosp-bg); color: var(--hosp-fg); }
+.gp-filters { margin: 4px 0 12px; }
+.gp-list { display: flex; flex-direction: column; }
+.gp-row { padding: 14px 0; border-top: 1px solid var(--line2); display: flex; flex-direction: column; gap: 6px; }
+.gp-row:first-child { border-top: 0; }
+.gp-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.gp-top .gp-link { margin-left: auto; font-size: 0.88rem; }
+.gp-meta { margin: 0; }
+.gp-steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; counter-reset: none; }
+.gp-steps li { position: relative; padding: 18px 8px 0 0; font-size: 0.86rem; line-height: 1.4; }
+.gp-steps li::before { content: ''; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: var(--line); }
+.gp-steps li.done::before { background: var(--green); }
+.gp-steps li:last-child::before { right: 50%; }
+.gp-dot { position: absolute; top: 1px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--line); }
+.gp-steps li.done .gp-dot { background: var(--green); border-color: var(--green); }
+.gp-steps li.next .gp-dot { border-color: var(--green); }
+.gp-steps li.done.bad .gp-dot { background: var(--red); border-color: var(--red); }
+.gp-steps li.todo b { color: var(--muted); font-weight: 600; }
+.gp-extra { margin-top: 2px; color: var(--ink2); }
+@media (max-width: 700px) { .gp-steps { grid-template-columns: 1fr; gap: 6px; } .gp-steps li { padding: 0 0 0 20px; } .gp-steps li::before { display: none; } .gp-dot { top: 3px; } }
