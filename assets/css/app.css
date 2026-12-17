@@ -1496,3 +1496,4 @@ dd.pre-line { white-space: pre-line; }
 .paper-ai-card .pai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .paper-ai-card .pai-stat b { font-size: 1.25rem; }
 .paper-ai-card .pai-row .btn { margin-left: auto; }
+.paper-preview { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }

@@ -254,7 +254,7 @@
     var body = it.body && it.body.trim() ? dedupeBody(it.body) : '';
     var isPaper = /^pubmed:/.test(key);  // 2026-12-17 학술 논문: 한글 요약(배경/방법/결과) + 초록 원문을 칸으로
     var paper = isPaper ? D.paperBody(it.paper_ai, body) : null;
-    var ai = isPaper && it.paper_ai && it.paper_ai.title_ko ? it.paper_ai : null;
+    var ai = isPaper && it.paper_ai ? it.paper_ai : null;  // Claude 정리(title_ko 있음) 또는 규칙 판정
     function bodyEl() { return isPaper ? paper : body ? h('div', { class: 'doc-body', text: body }) : null; }
     var atts = it.attachments || [];
     var regLink = D.isRegKey(key) && it.company && it.company.id
@@ -277,13 +277,14 @@
       h('article', { class: 'card item-card' },
         h('div', { class: 'list-meta' }, D.catBadge(it.category, it.kind), h('span', { text: [it.source_label, D.fmt(it.item_date)].filter(Boolean).join(' · ') }),
           D.favButton('item', key, D.clean(it.title), { text: true, right: true })),
-        ai ? h('p', { class: 'paper-en', lang: 'en', text: D.clean(it.title) }) : null,
-        h('h1', { class: 'item-title', text: ai ? ai.title_ko : D.clean(it.title) || '(제목 없음)' }),
+        ai && ai.title_ko ? h('p', { class: 'paper-en', lang: 'en', text: D.clean(it.title) }) : null,
+        h('h1', { class: 'item-title', text: ai && ai.title_ko ? ai.title_ko : D.clean(it.title) || '(제목 없음)' }),
         ai ? h('div', { class: 'paper-ai-box' },
           (ai.keywords || []).length ? h('span', { class: 'paper-kw' }, h('b', { text: '핵심 키워드' }), ai.keywords.map(function (k) { return h('span', { class: 'kw-chip', text: k }); })) : null,
-          h('span', { class: 'paper-rel' }, D.relBadge(ai.relevance), ai.relevance_topic ? h('b', { text: ai.relevance_topic }) : h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
+          h('span', { class: 'paper-rel' }, D.relBadge(ai.relevance), ai.relevance_topic ? h('b', { text: ai.relevance_topic }) : ai.relevance_reason ? null : h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
             (ai.relevance_terms || []).length ? h('span', { class: 'note', text: '연관: ' + ai.relevance_terms.join(', ') }) : null),
-          ai.relevance_reason ? h('span', { class: 'paper-why', text: '근거: ' + ai.relevance_reason }) : null) : null,
+          ai.relevance_reason ? h('span', { class: 'paper-why', text: '근거: ' + ai.relevance_reason }) : null,
+          h('span', { class: 'note', text: D.paperHow(ai) })) : null,
         it.company && it.company.name ? h('p', { class: 'sub' }, '기업: ', D.companyLink(it.company.id, it.company.name)) : null,
         /^news:/.test(key) ? kwLine : null,
         bodyEl(),

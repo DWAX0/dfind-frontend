@@ -262,7 +262,7 @@
   D.feedItem = function (f, opts) {
     var o = opts || {};
     var isNewsKey = /^news:/.test(f.item_key || '');
-    if (o.paper && o.paper.title_ko && !o.href) return paperItem(f, o.paper, o);  // 학술 논문 AI 정리 (간단히 보기에서도)
+    if (o.paper && !o.href) return paperItem(f, o.paper, o);  // 학술 논문: Claude 정리 또는 규칙 판정 (간단히 보기에서도)
     // compact (분야별 최신 정보): 새 소식이 있다는 것만 한 줄로, 제목은 원문으로 바로. 자세한 내용은 기업 정보에서
     if (o.compact) {
       var ct = o.href ? D.h('a', { class: 'list-title', href: o.href, text: D.clean(f.title) || '(제목 없음)' })
@@ -299,23 +299,28 @@
   /* 2026-12-17 학술 논문 한 줄: 원제 → 한글 제목 → 핵심 키워드 → 관련도 근거 1줄 → 관련도·주제·연관 키워드 (Claude 정리) */
   var REL = { high: ['높음', 'rel-high'], mid: ['중간', 'rel-mid'], low: ['낮음', 'rel-low'] };
   D.relBadge = function (level) { var r = REL[level] || REL.low; return D.h('span', { class: 'badge rel ' + r[1], text: '관련도 ' + r[0] }); };
+  D.paperHow = function (p) {  // 어떻게 정리했는지 한마디
+    if (p.source === 'rule') return '키워드·관련도: 규칙 판정 (번역 전)';
+    return (p.summary_basis === 'title' ? '제목 기준 정리' : '초록 기준 정리') + (p.source === 'app' ? ' · Claude' : ' · AI');
+  };
   function paperItem(f, p, o) {
-    var title = D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: p.title_ko });
+    var ko = p.title_ko || null;
+    var title = D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: ko || D.clean(f.title) || '(제목 없음)' });
     var row = D.h('div', { class: 'list-item paper-item' },
       D.h('div', { class: 'list-meta' },
         D.catBadge(f.category, f.kind),
         D.isNewItem(f) ? D.badge('NEW', 'new') : null,
         D.companyLink(f.company_id, f.company_name),
         D.h('span', { text: [D.fmt(f.item_date), f.source_label].filter(Boolean).join(' · ') }),
-        o.noStar ? null : D.favButton('item', f.item_key, p.title_ko, { small: true, right: true })),
-      D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }),
+        o.noStar ? null : D.favButton('item', f.item_key, ko || D.clean(f.title), { small: true, right: true })),
+      ko ? D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }) : null,
       title,
       (p.keywords || []).length ? D.h('span', { class: 'paper-kw', 'aria-label': '핵심 키워드' }, p.keywords.map(function (k) { return D.h('span', { class: 'kw-chip', text: k }); })) : null,
       p.relevance_reason ? D.h('span', { class: 'paper-why', text: p.relevance_reason }) : null,
       D.h('span', { class: 'paper-rel' }, D.relBadge(p.relevance),
-        p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : D.h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
+        p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : p.relevance_reason ? null : D.h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
         (p.relevance_terms || []).length ? D.h('span', { class: 'note', text: '연관: ' + p.relevance_terms.join(', ') }) : null,
-        D.h('span', { class: 'note', text: (p.summary_basis === 'title' ? '제목 기준 정리' : '초록 기준 정리') + ' · AI' })),
+        D.h('span', { class: 'note', text: D.paperHow(p) })),
       f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 (PubMed)' })) : null);
     if (!o.noAccordion) row.appendChild(accordion(f, title, row));
     return row;
@@ -365,7 +370,7 @@
         return [h('dt', { text: x.label, title: x.head || '' }), h('dd', { text: x.text })];
       })) : h('div', { class: 'doc-body', lang: 'en', text: abstract });
       if (parts.length) parts.push(h('details', { class: 'paper-orig-wrap' }, h('summary', { text: '초록 원문 보기 (PubMed, 영어)' }), orig));
-      else parts.push(h('div', null, h('h3', null, '초록 ', h('span', { class: 'note', text: 'PubMed 원문 · 한글 요약은 AI 정리 뒤에 보입니다' })), orig));
+      else parts.push(h('div', null, h('h3', null, '초록 ', h('span', { class: 'note', text: 'PubMed 원문 · 한글 번역·요약은 관리자가 Claude 앱으로 정리하면 보입니다' })), orig));
     }
     return parts.length ? h('div', { class: 'paper-body' }, parts) : null;
   };
@@ -560,6 +565,7 @@
     { label: '메일 관리', items: [['mail', '메일 리포트', 'mail.html', I.mail], ['summary-input', '오늘의 결론 입력', 'admin-summary.html', I.pen, null, 'admin'],
       ['recipients', '메일 수신자', 'admin-recipients.html', I.users, null, 'admin']] },
     { label: '수집 관리', items: [['status', '수집 현황', 'status.html', I.status], ['settings', '기준 정보', 'admin-settings.html', I.gear, null, 'admin'],
+      ['paper-input', '논문 정리 입력', 'admin-paper.html', I.research, null, 'admin'],
       ['logs', '로그 관리', 'admin-logs.html', I.log, null, 'admin']] },
     { label: '관리자', admin: true, items: [['users', '사용자 관리', 'admin-users.html', I.users]] }
   ];
@@ -738,7 +744,7 @@
      o: { title, note, source: 기본 출처, back: 기본 다시 볼 기간(0=자동, 7, 30), compact } */
   var CRAWL_SRC = [['all', '전체 출처 (출처마다 하나씩)'], ['daily', '매일 수집 전부 (식약처·이머디·NECA·DART·나라장터·PubMed·KHIDI)'],
     ['mfds_api', '식약처 API (품목 허가)'], ['mfds', '식약처 사이트 (보도자료·공지)'], ['emedi', '이머디 (혁신·디지털·임상)'],
-    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)'], ['pubmed', 'PubMed (학술 논문)'], ['khidi', 'KHIDI (혁신형 의료기기기업)'], ['paper_ai', '논문 AI 정리 (번역·요약·관련도, Claude)']];
+    ['neca', 'NECA (신의료기술·평가 유예)'], ['news', '뉴스'], ['dart', 'DART 공시'], ['g2b', '나라장터 (입찰·낙찰)'], ['pubmed', 'PubMed (학술 논문)'], ['khidi', 'KHIDI (혁신형 의료기기기업)']];
   var CRAWL_ALL = ['mfds_api', 'mfds', 'emedi', 'neca', 'dart', 'g2b', 'pubmed', 'khidi', 'news'];
   D.crawlRunCard = function (o) {
     o = o || {};
@@ -783,60 +789,23 @@
       msg);
   };
 
-  /* 2026-12-17 연구·과제 '논문 AI 정리' 칸: 정리됨·남음·실패와 마지막 정리, 관리자는 [남은 논문 지금 정리하기]
-     (admin_run_crawl 'paper_ai' → GitHub crawl-manual source=paper_ai). 요청 뒤 20초마다 건수를 다시 봄 */
+  /* 2026-12-17 연구·과제 '학술 논문 정리' 칸: Claude 정리된 건수 · 관리자는 [Claude 앱으로 정리하기] (API 없이, 논문 정리 입력 화면) */
   D.paperAiCard = function () {
     var h = D.h;
     var el = h('section', { class: 'card paper-ai-card', 'aria-labelledby': 'pai-h' });
-    var msg = h('p', { class: 'note', role: 'status' });
-    var timer = null, polls = 0, base = null;
     var isAdmin = D.role === 'admin';
-    async function draw() {
+    (async function () {
       var s;
-      try { s = await D.rpc('dash_paper_ai_status'); }
-      catch (e) { el.hidden = true; return; }  // SQL(20261217b) 전이면 숨김
+      try { s = await D.rpc('dash_paper_ai_status'); } catch (e) { el.hidden = true; return; }  // SQL 전이면 숨김
       if (!s) { el.hidden = true; return; }
-      var last = s.last_call;
-      var keyProblem = last && last.status === 'failed' && /HTTP (40[0-9])|호출 거부/.test(last.error || '');
-      var newly = base !== null && s.done > base ? s.done - base : 0;
-      var btn = isAdmin ? h('button', { type: 'button', class: 'btn primary', disabled: !s.pending, text: s.pending ? '남은 논문 ' + D.num(s.pending) + '건 지금 정리하기' : '남은 논문 없음' }) : null;
-      if (btn) btn.onclick = run;
       D.set(el,
-        h('div', { class: 'card-head' }, h('h2', { id: 'pai-h', text: '논문 AI 정리' }),
-          h('span', { class: 'note', text: '제목 번역 · 핵심 키워드 · 핵심시장 관련도 · 배경/방법/결과 요약 (Claude)' })),
+        h('div', { class: 'card-head' }, h('h2', { id: 'pai-h', text: '학술 논문 정리' }),
+          h('span', { class: 'note', text: '핵심 키워드·관련도 = 규칙 판정(바로) · 제목 번역·배경/방법/결과 요약 = Claude 앱 정리' })),
         h('div', { class: 'pai-row' },
-          h('span', { class: 'pai-stat' }, h('b', { text: D.num(s.done) }), ' / ' + D.num(s.total) + '건 정리됨'),
-          s.pending ? h('span', { class: 'badge warn', text: '남음 ' + D.num(s.pending) }) : h('span', { class: 'badge rel rel-high', text: '모두 정리됨' }),
-          s.failed ? h('span', { class: 'badge gray', text: '정리 못 함 ' + D.num(s.failed) + ' (3번 실패)' }) : null,
-          h('span', { class: 'note', text: last ? '마지막 정리 ' + D.fmtTime(last.at) + (last.status === 'failed' ? ' · 실패' : '') : '아직 정리한 적 없음' }),
-          btn),
-        keyProblem && isAdmin ? h('p', { class: 'notice warn', text: 'Claude API 가 호출을 거부했습니다 (' + last.error + '). GitHub › dfind-backend › Settings › Secrets and variables › Actions 의 ANTHROPIC_API_KEY 와 Anthropic 콘솔의 크레딧을 확인하세요.' }) : null,
-        !last && s.pending && isAdmin ? h('p', { class: 'note', text: '정리는 매일 PubMed 수집 뒤에 자동으로 돕니다. GitHub Secrets 에 ANTHROPIC_API_KEY 가 있어야 합니다.' }) : null,
-        newly ? h('p', { class: 'notice info' }, '새로 ' + D.num(newly) + '건 정리됐습니다. ',
-          h('button', { type: 'button', class: 'btn small', text: '목록 새로 보기', onclick: function () { D.clearCache(); location.reload(); } })) : null,
-        msg);
-      return s;
-    }
-    async function run() {
-      if (!window.confirm('남은 논문을 지금 Claude 로 정리할까요?\n\nGitHub Actions 가 1~3분 뒤 시작하고, 한 번에 최대 40건씩 정리합니다 (Claude API 사용량이 생깁니다).')) return;
-      msg.textContent = '요청하는 중…';
-      try {
-        var r = await D.rpc('admin_run_crawl', { p_source: 'paper_ai', p_date_from: null, p_full_scan: false });
-        msg.textContent = r && r.dispatched ? '정리를 요청했습니다. 1~3분 뒤부터 채워지며, 이 칸이 20초마다 건수를 다시 봅니다.'
-          : 'GitHub 연결(Supabase Vault 의 github_dispatch_token · github_repo)이 없어 요청을 보내지 못했습니다. GitHub › Actions › crawl-manual 에서 source = paper_ai 로 실행하세요.';
-        if (r && r.dispatched) poll();
-      } catch (e) { msg.textContent = '요청 실패: ' + ((e && e.message) || e); }
-    }
-    async function poll() {
-      if (timer) clearInterval(timer);
-      var s0 = await draw(); base = s0 ? s0.done : 0; polls = 0;
-      timer = setInterval(async function () {
-        polls++;
-        var s = await draw();
-        if (polls >= 45 || (s && !s.pending)) { clearInterval(timer); timer = null; }  // 15분까지
-      }, 20000);
-    }
-    draw();
+          h('span', { class: 'pai-stat' }, h('b', { text: D.num(s.done) }), ' / ' + D.num(s.total) + '건 번역·요약됨'),
+          s.pending ? h('span', { class: 'badge warn', text: '번역 전 ' + D.num(s.pending) }) : h('span', { class: 'badge rel rel-high', text: '모두 정리됨' }),
+          isAdmin ? h('a', { class: 'btn primary', href: D.root + 'pages/admin-paper.html', text: s.pending ? 'Claude 앱으로 정리하기 (' + D.num(s.pending) + '건)' : '논문 정리 입력' }) : null));
+    })();
     return el;
   };
 
