@@ -268,7 +268,7 @@
       catch (e) { if (/function|PGRST202/i.test((e && (e.message || e.code)) || '')) return D.rpc('dash_feed', args); throw e; }
     }
     async function load(r) {
-      ctx.q = r.q; ctx.kind = r.kind; ctx.shown = 60; ctx.files = {};
+      ctx.q = r.q; ctx.kind = r.kind; ctx.shown = 60; ctx.files = {}; ctx.papers = {};
       drawWeeks();
       D.set(tiles, D.loading()); D.set(listCard, D.loading());
       try {
@@ -286,8 +286,9 @@
       }
       catch (e) { D.set(tiles); D.set(listCard, D.fail(e)); return; }
       drawTiles(); drawList();
-      ctx.files = await D.loadFiles(ctx.rows);
-      if (Object.keys(ctx.files).length) drawList();
+      var extra = await Promise.all([D.loadFiles(ctx.rows), D.loadPaperAi(ctx.rows)]);  // 첨부 · 논문 AI 정리 (같이)
+      ctx.files = extra[0]; ctx.papers = extra[1];
+      if (Object.keys(ctx.files).length || Object.keys(ctx.papers).length) drawList();
     }
     function pick(k) { ctx.kind = k; ctx.shown = 60; panel.setKind(k); drawTiles(); drawList(); }
     function shownRows() { return o.groupable && ctx.group ? D.groupSame(ctx.rows, true, ctx.groupOf).map(function (g) { return g.f; }) : ctx.rows; }
@@ -308,7 +309,7 @@
 
   /* 목록 한 줄 (+ 같은 소식 펼치기, 본문·첨부에서 찾음 표시) */
   D.listEntry = function (g, ctx) {
-    var el = D.feedItem(g.f, { files: ctx.files[g.f.item_key], compact: ctx.compact });
+    var el = D.feedItem(g.f, { files: ctx.files[g.f.item_key], compact: ctx.compact, paper: (ctx.papers || {})[g.f.item_key] });
     if (D.foundInside(g.f, ctx.q)) el.querySelector('.list-meta').appendChild(D.badge('본문·첨부에서 찾음', 'warn'));
     if (g.dups.length) el.appendChild(D.dupToggle(g.dups));
     return el;

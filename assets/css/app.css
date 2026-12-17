@@ -1471,3 +1471,25 @@ dd.pre-line { white-space: pre-line; }
 .fk-row .kn2-chip { background: var(--nk-bg); color: var(--nk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fk-row .badge.new { margin-left: 6px; }
 .fk-none { margin: 2px 0 6px; }
+
+/* 2026-12-17 학술 논문 AI 정리: 원제 · 한글 제목 · 핵심 키워드 · 관련도 · 배경/방법/결과 */
+.paper-item { gap: 6px; }
+.paper-en { font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
+.paper-kw { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.paper-kw .kw-chip { background: #FEF7D6; border-color: #F2DF8C; color: #6B5400; padding: 1px 10px; font-size: 0.82rem; }
+.paper-kw b { font-size: 0.85rem; color: var(--muted); font-weight: 600; margin-right: 2px; }
+.paper-why { font-size: 0.92rem; color: var(--ink2); }
+.paper-rel { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 0.88rem; }
+.badge.rel { font-weight: 700; }
+.badge.rel-high { background: #DCF3E8; color: #0B6B45; }
+.badge.rel-mid { background: #FDEBD3; color: #8A4B08; }
+.badge.rel-low { background: var(--line2); color: var(--muted); }
+.paper-ai-box { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--research-bg); }
+.paper-body { display: flex; flex-direction: column; gap: 12px; }
+.paper-body h3 { margin: 0 0 6px; font-size: 0.98rem; }
+.paper-sum { padding: 12px 14px; border-left: 3px solid var(--research); background: var(--research-bg); border-radius: 0 10px 10px 0; }
+.paper-dl dt { font-weight: 700; color: var(--research-fg); min-width: 3em; }
+.paper-dl dd { line-height: 1.6; }
+.paper-orig dd { font-size: 0.92rem; color: var(--ink2); }
+.paper-orig-wrap summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; padding: 4px 0; }
+.paper-orig-wrap[open] summary { margin-bottom: 8px; }

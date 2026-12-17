@@ -76,7 +76,7 @@
         rows = await D.q(qa);
         out = table(['실행 시각', '결과', '종류', '읽은 정보', '사용량 (토큰)', '모델', '메모'], rows.map(function (r) {
           return h('tr', null, h('td', { text: D.fmtTime(r.called_at) }), h('td', null, badge(r.status)),
-            h('td', { text: r.purpose === 'daily_summary' ? '오늘의 결론' : '기간 요약' }), h('td', { text: r.input_count + '건' }),
+            h('td', { text: r.purpose === 'daily_summary' ? '오늘의 결론' : r.purpose === 'paper_ai' ? '논문 정리' : '기간 요약' }), h('td', { text: r.input_count + '건' }),
             h('td', { text: r.input_tokens != null ? '입력 ' + D.num(r.input_tokens) + ' · 출력 ' + D.num(r.output_tokens) : '-' }),
             h('td', { text: r.model || '' }), h('td', { text: (r.error_message || '').slice(0, 200) }));
         }));

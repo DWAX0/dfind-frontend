@@ -262,6 +262,7 @@
   D.feedItem = function (f, opts) {
     var o = opts || {};
     var isNewsKey = /^news:/.test(f.item_key || '');
+    if (o.paper && o.paper.title_ko && !o.href) return paperItem(f, o.paper, o);  // 학술 논문 AI 정리 (간단히 보기에서도)
     // compact (분야별 최신 정보): 새 소식이 있다는 것만 한 줄로, 제목은 원문으로 바로. 자세한 내용은 기업 정보에서
     if (o.compact) {
       var ct = o.href ? D.h('a', { class: 'list-title', href: o.href, text: D.clean(f.title) || '(제목 없음)' })
@@ -294,6 +295,79 @@
       : f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기' })) : null);
     if (!isNewsKey && !o.noAccordion) row.appendChild(accordion(f, title, row));
     return row;
+  };
+  /* 2026-12-17 학술 논문 한 줄: 원제 → 한글 제목 → 핵심 키워드 → 관련도 근거 1줄 → 관련도·주제·연관 키워드 (Claude 정리) */
+  var REL = { high: ['높음', 'rel-high'], mid: ['중간', 'rel-mid'], low: ['낮음', 'rel-low'] };
+  D.relBadge = function (level) { var r = REL[level] || REL.low; return D.h('span', { class: 'badge rel ' + r[1], text: '관련도 ' + r[0] }); };
+  function paperItem(f, p, o) {
+    var title = D.h('a', { class: 'list-title', href: D.itemHref(f.item_key), text: p.title_ko });
+    var row = D.h('div', { class: 'list-item paper-item' },
+      D.h('div', { class: 'list-meta' },
+        D.catBadge(f.category, f.kind),
+        D.isNewItem(f) ? D.badge('NEW', 'new') : null,
+        D.companyLink(f.company_id, f.company_name),
+        D.h('span', { text: [D.fmt(f.item_date), f.source_label].filter(Boolean).join(' · ') }),
+        o.noStar ? null : D.favButton('item', f.item_key, p.title_ko, { small: true, right: true })),
+      D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }),
+      title,
+      (p.keywords || []).length ? D.h('span', { class: 'paper-kw', 'aria-label': '핵심 키워드' }, p.keywords.map(function (k) { return D.h('span', { class: 'kw-chip', text: k }); })) : null,
+      p.relevance_reason ? D.h('span', { class: 'paper-why', text: p.relevance_reason }) : null,
+      D.h('span', { class: 'paper-rel' }, D.relBadge(p.relevance),
+        p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : D.h('span', { class: 'note', text: '핵심시장 주제와 거리가 멂' }),
+        (p.relevance_terms || []).length ? D.h('span', { class: 'note', text: '연관: ' + p.relevance_terms.join(', ') }) : null,
+        D.h('span', { class: 'note', text: (p.summary_basis === 'title' ? '제목 기준 정리' : '초록 기준 정리') + ' · AI' })),
+      f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 (PubMed)' })) : null);
+    if (!o.noAccordion) row.appendChild(accordion(f, title, row));
+    return row;
+  }
+  /* 목록에 보이는 학술 논문의 AI 정리 한 번에: { 'pubmed:1': {...} } */
+  D.loadPaperAi = async function (rows) {
+    var keys = rows.map(function (f) { return f.item_key; }).filter(function (k) { return /^pubmed:/.test(k); });
+    var by = {};
+    if (!keys.length) return by;
+    try { (await D.rpc('dash_paper_ai', { p_keys: keys })).forEach(function (x) { by[x.item_key] = x; }); }
+    catch (e) { console.error(e); }  // SQL(20261217a) 전이면 예전 모양 그대로
+    return by;
+  };
+  /* 영어 초록을 BACKGROUND/METHODS/RESULTS 칸으로 나눔 (머리말이 없으면 null) */
+  var ABS_HEADS = [[/^(background|introduction|context|rationale)$/, '배경'], [/^(objectives?|purpose|aims?|goal)$/, '목적'],
+    [/^(methods?|materials and methods|design|setting|participants|patients and methods|study design)$/, '방법'],
+    [/^(results?|findings)$/, '결과'], [/^(conclusions?|interpretation|discussion|significance|implications)$/, '결론']];
+  D.splitAbstract = function (text) {
+    var t = D.clean(text || '').replace(/\s+/g, ' ').trim();
+    var re = /(?:^|\s)([A-Z][A-Z &/-]{2,40}):\s/g, m, marks = [];
+    while ((m = re.exec(t))) marks.push({ at: m.index + (m[0].charAt(0) === ' ' ? 1 : 0), head: m[1], end: re.lastIndex });
+    if (marks.length < 2) return null;
+    var out = [];
+    if (marks[0].at > 0) out.push({ label: '요약', text: t.slice(0, marks[0].at).trim() });
+    marks.forEach(function (k, i) {
+      var body = t.slice(k.end, i + 1 < marks.length ? marks[i + 1].at : t.length).trim();
+      var low = k.head.toLowerCase(), label = k.head;
+      ABS_HEADS.some(function (x) { if (x[0].test(low)) { label = x[1]; return true; } return false; });
+      if (body) out.push({ label: label, head: k.head, text: body });
+    });
+    return out.length ? out : null;
+  };
+  /* 학술 논문 펼친 내용: 한글 요약(배경/방법/결과/결론) + 초록 원문(칸으로 나눔) */
+  D.paperBody = function (ai, abstract) {
+    var parts = [], h = D.h, sum = ai && ai.summary;
+    var NAMES = [['background', '배경'], ['methods', '방법'], ['results', '결과'], ['conclusion', '결론']];
+    if (sum && NAMES.some(function (n) { return sum[n[0]]; })) {
+      parts.push(h('div', { class: 'paper-sum' },
+        h('h3', null, '한글 요약 ', h('span', { class: 'note', text: ai.summary_basis === 'title' ? '초록이 없어 제목 기준 · AI 정리' : '초록 기준 · AI 정리' })),
+        h('dl', { class: 'info paper-dl' }, NAMES.filter(function (n) { return sum[n[0]]; }).map(function (n) {
+          return [h('dt', { text: n[1] }), h('dd', { text: sum[n[0]] })];
+        }))));
+    }
+    if (abstract) {
+      var secs = D.splitAbstract(abstract);
+      var orig = secs ? h('dl', { class: 'info paper-dl paper-orig', lang: 'en' }, secs.map(function (x) {
+        return [h('dt', { text: x.label, title: x.head || '' }), h('dd', { text: x.text })];
+      })) : h('div', { class: 'doc-body', lang: 'en', text: abstract });
+      if (parts.length) parts.push(h('details', { class: 'paper-orig-wrap' }, h('summary', { text: '초록 원문 보기 (PubMed, 영어)' }), orig));
+      else parts.push(h('div', null, h('h3', null, '초록 ', h('span', { class: 'note', text: 'PubMed 원문 · 한글 요약은 AI 정리 뒤에 보입니다' })), orig));
+    }
+    return parts.length ? h('div', { class: 'paper-body' }, parts) : null;
   };
   /* 첨부 '원본 내려받기' (원본 사이트 주소) */
   D.fileLink = function (x) {
@@ -402,7 +476,7 @@
   /* 2026-12-14 속도: 화면을 옮겨도 5분 안에 같은 조회는 다시 받지 않음 (이 탭 안에서만, 브라우저 sessionStorage)
      - 새로고침(F5)하면 새로 받음 · 무엇이든 바꾸면(admin_*·저장·삭제) 모두 비움 · 같은 조회가 동시에 두 번 나가지 않게 묶음 */
   var CACHE_MS = 5 * 60e3, CK = 'dfind-c:';
-  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms)$/;
+  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai)$/;
   var reloaded = (function () {
     try { var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
   })();
