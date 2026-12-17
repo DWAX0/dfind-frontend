@@ -415,6 +415,35 @@
       ['NECA 평가·유예', function () { return st.neca.length; }, function () { return st.neca.some(D.isNewItem); }, function () { return st.neca.length ? st.neca.map(function (f) { return D.feedItem(f); }) : D.empty('이 기간에 NECA 평가·유예 정보가 없습니다.'); }],
       ['뉴스', function () { return st.news.length; }, function () { return st.news.some(D.isNewItem); }, function () { return newsList(st.newsGroups); }]
     ];
+    // 2026-12-17 새 출처: 학술 논문(저자 소속으로 연결) · 공시(DART) · 조달(나라장터, 낙찰 기업)
+    function byOrigin(og) { return st.tl.filter(function (f) { return f.origin === og; }); }
+    var papers = {}, g2b = null;
+    function paperTab() {
+      var rows = byOrigin('pubmed');
+      if (!rows.length) return D.empty('이 기간에 이 기업 소속 저자의 학술 논문이 없습니다.');
+      var box = h('div', null, more(rows, function (f) { return D.feedItem(f, { paper: papers[f.item_key] }); }, 20));
+      var need = rows.filter(function (f) { return !papers[f.item_key]; });
+      if (need.length) D.loadPaperAi(need).then(function (m) { Object.assign(papers, m); if (TABS[cur][0] === '학술 논문') pick(cur); });
+      return box;
+    }
+    function g2bTab() {
+      if (!g2b) return D.loading();
+      if (g2b.error) return D.fail(g2b.error);
+      return g2b.rows.length ? h('div', { class: 'gp-list' }, g2b.rows.map(D.g2bRow)) : D.empty('이 기간에 이 기업이 낙찰받은 나라장터 조달이 없습니다.');
+    }
+    function loadG2b() {
+      g2b = null;
+      D.rpc('dash_g2b_process', { p_from: st.from, p_to: st.to, p_query: null, p_limit: 300, p_company_id: c.company_id })
+        .then(function (v) { g2b = { rows: v || [] }; }, function (e) { g2b = { rows: [], error: /dash_g2b_process|PGRST202/.test((e && (e.message || e.code)) || '') ? null : e }; })
+        .then(function () { drawTabs(); if (TABS[cur][0] === '조달(나라장터)') pick(cur); });
+    }
+    TABS.splice(5, 0,
+      ['학술 논문', function () { return byOrigin('pubmed').length; }, function () { return byOrigin('pubmed').some(D.isNewItem); }, paperTab],
+      ['공시(DART)', function () { return byOrigin('dart').length; }, function () { return byOrigin('dart').some(D.isNewItem); }, function () {
+        var rows = byOrigin('dart');
+        return rows.length ? more(rows, function (f) { return D.feedItem(f); }, 20) : D.empty('이 기간에 DART 공시가 없습니다.');
+      }],
+      ['조달(나라장터)', function () { return g2b ? g2b.rows.length : null; }, function () { return false; }, g2bTab]);
     if (data.khidi) TABS.push(['KHIDI 혁신형 기업', function () { return (data.khidi.devices || []).length; }, function () { return false; }, function () { return khidiView(data.khidi); }]);
     var tabBody = h('div', { role: 'tabpanel', id: 'tab-body-' + c.company_id });
     var tabBar = h('div', { class: 'tabs wrap-tabs', role: 'tablist', 'aria-label': '기업 자료' });
@@ -466,7 +495,7 @@
         if (m === 0 && st.all.length) st.from = st.all.map(function (f) { return f.item_date; }).filter(Boolean).sort()[0] || st.from;
         fromIn.value = st.from; toIn.value = st.to;
         pmsg.textContent = '';
-        drawStats(); pick(cur);
+        drawStats(); pick(cur); loadG2b();
       } catch (e) { pmsg.textContent = '불러오지 못했습니다: ' + ((e && e.message) || e); }
     }
     function drawStats() { D.set(statsBox, statsCard(data, st, pickByName, periodBar)); }
@@ -481,6 +510,7 @@
       statsBox,
       tabCard);
     drawStats();
+    loadG2b();
     pick(o.tab ? Math.max(0, TABS.map(function (t) { return t[0]; }).indexOf(o.tab === '전체 소식' ? '모든 소식' : o.tab)) : 0);
     // 고른 소식 (레이더 오른쪽 패널의 최근 신호에서 누름 → company.html?id=…&focus=…): 모든 소식 탭 맨 위에 자세히 펼쳐 보여 줌
     function showFocus(key) {

@@ -371,6 +371,69 @@
     }
     return parts.length ? h('div', { class: 'paper-body' }, parts) : null;
   };
+  /* 2026-12-17 나라장터 한 건: 공고 → 입찰 마감 → 개찰 → 낙찰(유찰) → 계약 (공시·조달 화면 · 기업 정보 › 조달 탭) */
+  (function () {
+    var h = D.h;
+  var STAGE = {
+    notice: ['공고', 'gray'], open: ['입찰 진행 중', 'info'], closed: ['마감 · 개찰 대기', 'warn'], opened: ['개찰 · 결과 대기', 'warn'],
+    awarded: ['낙찰', 'ok'], contract: ['계약', 'ok'], failed: ['유찰', 'bad'], rebid: ['재입찰', 'warn']
+  };
+  function won(n) {
+    if (n === null || n === undefined || n === '') return '';
+    n = Number(n);
+    if (n >= 1e8) return (Math.round(n / 1e7) / 10).toLocaleString('ko-KR') + '억원';
+    if (n >= 1e4) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만원';
+    return n.toLocaleString('ko-KR') + '원';
+  }
+  // 시각 → 한국 날짜 (YYYY-MM-DD). 날짜만 온 값은 그대로
+  D.kstDay = function (t) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(t))) return String(t);
+    var d = new Date(new Date(t).getTime() + 9 * 3600e3);
+    return d.toISOString().slice(0, 10);
+  };
+  var kstDay = D.kstDay;
+  function day(ts) { return ts ? D.fmt(kstDay(ts)) : ''; }
+  function ago(ts) { return ts && new Date(ts) <= new Date(); }
+
+  function steps(x) {
+    var aw = x.award || {}, ct = x.contract;
+    var failed = (aw.status === 'failed' || aw.status === 'rebid') && x.stage === aw.status;  // 유찰 뒤 다시 공고했으면 새 공고 기준
+    var refailed = (aw.status === 'failed' || aw.status === 'rebid') && !failed;
+    var list = [
+      ['공고', x.notice_at ? day(x.notice_at) : '정보 없음', !!x.notice_at,
+        [x.reposts ? '재공고 ' + x.reposts + '회' : '', refailed ? '앞 공고 유찰 ' + day(aw.at) : ''].filter(Boolean).join(' · ') || null],
+      ['입찰 마감', day(x.close_at), ago(x.close_at), null],
+      ['개찰', day(x.open_at), ago(x.open_at), null],
+      aw.status === 'awarded'
+        ? ['낙찰', day(aw.at), true, h('span', null, D.companyLink(aw.company_id, aw.corp), ' ' + [won(aw.amount), aw.rate ? aw.rate + '%' : ''].filter(Boolean).join(' · '))]
+        : failed ? [aw.status === 'failed' ? '유찰' : '재입찰', day(aw.at), true, null, 'bad']
+        : ['낙찰', '', false, null],
+      ['계약', ct ? day(ct.date) : '', !!ct, ct ? [ct.corp, won(ct.amount)].filter(Boolean).join(' · ') : null]
+    ];
+    var cur = -1;
+    list.forEach(function (s, i) { if (s[2]) cur = i; });
+    return h('ol', { class: 'gp-steps' }, list.map(function (s, i) {
+      return h('li', { class: (s[2] ? 'done' : i === cur + 1 ? 'next' : 'todo') + (s[4] ? ' ' + s[4] : '') },
+        h('span', { class: 'gp-dot', 'aria-hidden': 'true' }),
+        h('b', { text: s[0] }), s[1] ? h('span', { class: 'note', text: ' ' + s[1] }) : null,
+        s[3] ? h('div', { class: 'gp-extra' }, s[3]) : null);
+    }));
+  }
+
+  D.g2bRow = function (x) {
+    var st = STAGE[x.stage] || STAGE.notice;
+    return h('div', { class: 'gp-row' },
+      h('div', { class: 'gp-top' },
+        D.badge(x.hospital ? '병원 발주' : '공공 발주', x.hospital ? 'hosp' : 'gray'),
+        h('a', { class: 'list-title', href: D.itemHref(x.item_key), text: x.title }),
+        D.badge(st[0], st[1]),
+        x.url ? h('a', { class: 'gp-link', href: x.url, target: '_blank', rel: 'noopener noreferrer', text: '나라장터 원문' }) : null),
+      h('p', { class: 'note gp-meta', text: [x.org, x.biz, x.budget ? '배정예산 ' + won(x.budget) : '', x.changes ? '정정 ' + x.changes + '회' : '', '공고번호 ' + x.bid_no].filter(Boolean).join(' · ') }),
+      steps(x));
+  };
+
+  })();
+
   /* 첨부 '원본 내려받기' (원본 사이트 주소) */
   D.fileLink = function (x) {
     var ext = ((x.file_name || '').split('.').pop() || '').toUpperCase();
