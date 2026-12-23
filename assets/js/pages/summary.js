@@ -183,7 +183,8 @@
     if (!ck.ok) {
       var m = (ck.e && ck.e.message) || '';
       return h('p', { class: 'rck' }, h('b', { text: '관리자 점검 · ' }),
-        /function|schema cache|PGRST202/i.test(m) ? 'SQL 20261223a~e 를 아직 실행하지 않은 것 같아요 (학술 근거·오늘 주목할 논문이 나오려면 필요).' : '점검 실패: ' + m);
+        /Could not find the function|PGRST202|schema cache/i.test(m) ? 'SQL 20261223a~e 가 이 DB 에 아직 들어가지 않았어요 (학술 근거·오늘 주목할 논문이 나오려면 필요). ' : '점검 실패: ',
+        h('small', { class: 'note', text: '(' + m + ')' }));
     }
     var c = ck.v || {}, lines = [];
     if (!hasRes) {
