@@ -1,8 +1,7 @@
 /* 시그널 상세 (2026-12-23): 핵심 키워드 하나 (?kw=연속혈당·당뇨&tab=papers&date=YYYY-MM-DD)
    [제목 · 연구 상태] [탭: 기사 N / 연구/과제 N]
    기사: 최근 7일 기사 묶음 (많이 실린 순)
-   연구/과제: 12개월 학술 논문 (관련도 중간 이상) — 한국어/원문, 등급 칩, A·B 2편씩 + 더 보기, C·D 접어 두고 1편 미리보기
-   정렬: 등급 → 관련도 → 최신 (DB 에서 정렬해 옴) */
+   연구/과제: 12개월 학술 논문 (관련도 중간 이상) — 등급 보기는 paper-view.js (연구·과제 화면과 같음) */
 (async function () {
   'use strict';
   var main = await D.boot('summary');
@@ -12,13 +11,6 @@
   var kw = qs.get('kw') || '';
   var date = /^\d{4}-\d{2}-\d{2}$/.test(qs.get('date') || '') ? qs.get('date') : D.today();
   var tab = qs.get('tab') === 'papers' ? 'papers' : 'news';
-  var lang = 'ko', gradeOn = 'all';
-  var SECTIONS = [
-    ['A', 'A 인과 입증', '메타분석 · RCT', 2],
-    ['B', 'B 실사용 근거', '코호트 · RWE · 비무작위', 2],
-    ['CD', 'C·D 초기·참고 근거', '단면 · 파일럿 · 리뷰 · 프로토콜', 0]
-  ];
-  var opened = {};  // 'A' → 더 보기 펼침
 
   function back() { return h('a', { class: 'btn small', href: 'index.html' + (qs.get('date') ? '?date=' + date : '') }, D.svg('M15 5l-7 7 7 7', 20), 'SUMMARY'); }
   if (!kw) { D.set(main, back(), D.empty('시그널(핵심 키워드)을 고르지 않았습니다.')); return; }
@@ -30,8 +22,6 @@
   var st = r.stats || {}, papers = r.papers || [], news = r.news || [];
   var body = h('div', { class: 'sig-body' });
 
-  var cnt = { all: papers.length, A: 0, B: 0, C: 0, D: 0 };
-  papers.forEach(function (p) { if (cnt[p.grade] !== undefined) cnt[p.grade] += 1; });
 
   function tabBtn(id, label, n) {
     return h('button', { type: 'button', role: 'tab', class: 'tab' + (tab === id ? ' on' : ''), 'aria-selected': String(tab === id),
@@ -51,52 +41,10 @@
     }));
   }
 
-  function paperRow(p) {
-    var ko = lang === 'ko' && p.title_ko;
-    var terms = (p.terms || []).slice(0, 4), kws = (p.keywords || []).slice(0, 3);
-    return h('article', { class: 'sp-row' },
-      D.gradeBadge(p.grade, p.design, { box: true }),
-      h('div', { class: 'sp-main' },
-        h('a', { class: 'sp-title', href: D.itemHref(p.item_key), lang: ko ? 'ko' : 'en', text: ko ? p.title_ko : D.clean(p.title) }),
-        ko ? h('span', { class: 'paper-en', lang: 'en', text: D.clean(p.title) }) : null,
-        D.paperLine(p) || (p.summary_line ? null : h('p', { class: 'paper-line none', text: '한 줄 요약 전 · 관리자 › 오늘의 결론 입력 › 학술 논문 정리' })),
-        D.paperMeta(p),
-        h('p', { class: 'sp-rel' }, h('span', { 'aria-hidden': 'true', text: '🔗 ' }),
-          terms.length ? '연관: ' + terms.join(', ') : null,
-          kws.map(function (k) { return h('span', { class: 'kw-tag', text: '#' + k }); }),
-          p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 (PubMed)' }) : null)),
-      D.paperUse(p) || h('div', { class: 'paper-use empty' }));
-  }
-
-  function section(sec) {
-    var list = papers.filter(function (p) { return sec[0] === 'CD' ? (p.grade === 'C' || p.grade === 'D' || !p.grade) : p.grade === sec[0]; });
-    if (gradeOn !== 'all') list = list.filter(function (p) { return p.grade === gradeOn; });
-    if (!list.length) return null;
-    var key = sec[0], show = gradeOn !== 'all' || opened[key] ? list : list.slice(0, sec[3]);
-    var head = h('h3', { class: 'sp-h sp-h-' + key }, sec[1], h('small', { text: ' ' + sec[2] + ' · ' + list.length + '편' }));
-    if (key === 'CD' && gradeOn === 'all' && !opened.CD) {
-      // 접힌 상태: 관련도 가장 높은 1편 미리보기 (DB 정렬이 등급 → 관련도라 C 다음 D, 관련도 높음이 먼저)
-      var best = list.slice().sort(function (a, b) { return (b.relevance === 'high') - (a.relevance === 'high'); })[0];
-      return h('section', { class: 'sp-sec folded' }, head, h('div', { class: 'sp-preview' }, paperRow(best)),
-        h('button', { type: 'button', class: 'btn small sp-more', onclick: function () { opened.CD = true; draw(); } }, 'C·D ' + list.length + '편 펼치기'));
-    }
-    return h('section', { class: 'sp-sec' }, head, show.map(paperRow),
-      list.length > show.length ? h('button', { type: 'button', class: 'btn small sp-more', onclick: function () { opened[key] = true; draw(); } },
-        key + '등급 ' + (list.length - show.length) + '편 더 보기') : null);
-  }
-
+  var paperView = null;  // 등급 보기는 한 번 만들고 탭을 오가도 상태(등급 칩·펼침·언어) 유지
   function papersView() {
-    if (!papers.length) return D.empty('최근 12개월 이 키워드와 관련도 중간 이상인 논문이 없습니다.');
-    var chips = h('div', { class: 'grade-chips', role: 'group', 'aria-label': '근거 등급' }, ['all', 'A', 'B', 'C', 'D'].map(function (g) {
-      return h('button', { type: 'button', class: 'chip' + (gradeOn === g ? ' on' : '') + (g !== 'all' ? ' g' + g : ''), 'aria-pressed': String(gradeOn === g),
-        disabled: g !== 'all' && !cnt[g] ? '' : null, onclick: function () { gradeOn = g; draw(); } },
-        g === 'all' ? '전체' : g, h('b', { text: ' ' + cnt[g] }));
-    }));
-    var toggle = h('div', { class: 'seg', role: 'group', 'aria-label': '제목 언어' }, [['ko', '한국어'], ['en', '원문']].map(function (x) {
-      return h('button', { type: 'button', class: lang === x[0] ? 'on' : '', 'aria-pressed': String(lang === x[0]), onclick: function () { lang = x[0]; draw(); }, text: x[1] });
-    }));
-    return [h('div', { class: 'sp-tools' }, chips, h('span', { class: 'note grow', text: '정렬: 등급 → 관련도 → 최신' }), toggle),
-      SECTIONS.map(section)];
+    if (!paperView) paperView = D.paperGradeView(papers, { emptyText: '최근 12개월 이 키워드와 관련도 중간 이상인 논문이 없습니다.' });
+    return paperView;
   }
 
   function draw() {
