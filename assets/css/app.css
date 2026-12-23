@@ -1630,3 +1630,6 @@ dd.pre-line { white-space: pre-line; }
   .grade-box { width: 48px; height: 48px; flex-basis: 48px; }
   .grade-tip { width: 240px; }
 }
+/* 표시 규칙 1: 이슈 카드 맨 아래, 점선으로 구분한 학술 근거 한 줄 */
+.bres { position: relative; margin-top: 16px; }
+.bres::before { content: ''; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px dashed var(--line); }

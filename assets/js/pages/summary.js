@@ -22,7 +22,8 @@
   var pastEl = h('p', { class: 'notice', hidden: true });
   var concl = h('div');
   var sense = h('div');
-  var conclCard = h('section', { class: 'card concl brief', 'aria-labelledby': 'concl-h' }, concl, h('hr', { class: 'brief-sep' }), sense);
+  var paperHl = h('div');  // 오늘 주목할 논문 (2026-12-23): 결론과 따로 불러옴 — 4칸 아래, 신기술 확보 감지 위
+  var conclCard = h('section', { class: 'card concl brief', 'aria-labelledby': 'concl-h' }, concl, paperHl, h('hr', { class: 'brief-sep' }), sense);
   var tiles = h('section', { class: 'tiles', 'aria-label': '분야별 건수' });
   var kindTiles = h('section', { class: 'card', 'aria-labelledby': 'kinds-h' });
   var signals = h('section', { class: 'card', 'aria-labelledby': 'sig-h' });
@@ -53,6 +54,7 @@
     subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
+    D.set(paperHl, null);
     [concl, sense, tiles, kindTiles, signals, top, fields, news].forEach(function (el) { D.set(el, D.loading()); });
 
     // 2026-12-14 속도: 다 올 때까지 기다리지 않고, 온 것부터 칸마다 그림 (다른 날짜를 고르면 이전 결과는 버림)
@@ -64,11 +66,13 @@
     var pFeed = settle(D.rpc('dash_feed', { p_from: D.addDays(d, -27), p_to: d, p_category: null, p_limit: 2000 }));
     var pSignals = settle(D.rpc('dash_market_signals', { p_date: d }));
     var pResearch = settle(D.rpc('dash_research_signals', { p_date: d, p_days: 30 }));
+    var pPaperHl = settle(D.rpc('dash_paper_highlights', { p_date: d }));
     var pKwNews = settle(D.rpc('dash_keyword_news', { p_date: d, p_per: 6 }));  // 시그널 근거 보기
     var pNews = settle(D.rpc('dash_summary_news', { p_from: feedFrom, p_to: d }));  // 분야별 주요 소식 (뉴스 탭 분류, 숫자 칸과 같은 기간)
     var pBrief = pDaily.then(function (x) { return x.ok ? D.briefOf(x.v) : null; });
     when([pDaily, pBrief], function (x, brief) { drawConclusions(x, brief, d, r); });
     when([pBrief, pFeed], function (brief, f) { drawSense(brief, f, d); });
+    when([pBrief, pPaperHl], function (brief, ph) { drawPaperHighlights(brief, ph); });
     when([pCounts], function (c) {
       drawTiles(c, '?per=range&from=' + feedFrom + '&to=' + d);
       pResearch.then(function (rs) { if (my === loadSeq) researchTile(rs); });  // 연구·R&D 칸: 이번 주 논문 수·등급 (2026-12-23)
@@ -157,7 +161,19 @@
       D.set(concl, head, D.empty('이날 결론이 아직 없습니다.' + (D.role === 'admin' ? ' 관리자 › 오늘의 결론 입력에서 Claude 결론을 넣거나 \'요약 만들기\'를 누르세요.' : '')));
       return;
     }
-    D.set(concl, head, D.briefView(brief), D.researchHighlights(brief));
+    D.set(concl, head, D.briefView(brief));
+  }
+
+  /* 오늘 주목할 논문 (표시 규칙 2): Claude 결론(research_highlights)이 고른 것 먼저, 모자라면 DB 규칙
+     (이번 주 국내 기업 A·B 논문 · 키워드 첫 A등급, dash_paper_highlights)으로 채워 최대 2건. 없으면 섹션 숨김 */
+  function drawPaperHighlights(brief, ph) {
+    var list = ((brief && brief.research_highlights) || []).slice(0, 2), seen = {};
+    list.forEach(function (x) { ((x.evidence || [])[0] || {}).item_key && (seen[x.evidence[0].item_key] = 1); });
+    if (ph && ph.ok) (ph.v || []).forEach(function (x) {
+      var k = ((x.evidence || [])[0] || {}).item_key;
+      if (list.length < 2 && k && !seen[k]) { seen[k] = 1; list.push(x); }
+    });
+    D.set(paperHl, D.researchHighlights(list));
   }
 
   // 숫자 칸: 뉴스 화면의 구분(분류 키워드)별 건수 (전날~당일). 인허가·연구·공시·조달은 아래 '분야별 새 소식' 칸에서

@@ -593,7 +593,7 @@
   /* 2026-12-14 속도: 화면을 옮겨도 5분 안에 같은 조회는 다시 받지 않음 (이 탭 안에서만, 브라우저 sessionStorage)
      - 새로고침(F5)하면 새로 받음 · 무엇이든 바꾸면(admin_*·저장·삭제) 모두 비움 · 같은 조회가 동시에 두 번 나가지 않게 묶음 */
   var CACHE_MS = 5 * 60e3, CK = 'dfind-c:';
-  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai|research_signals|g2b_process|signal_detail)$/;
+  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai|research_signals|g2b_process|signal_detail|paper_highlights)$/;
   var reloaded = (function () {
     try { var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
   })();

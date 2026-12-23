@@ -120,8 +120,8 @@
   }
   /* 연구·근거 섹션 (조건에 맞는 논문이 있을 때만, 0~2건): 국내 기업 등장 · 첫 A등급 · 기사와 상충 */
   var RH = { domestic_company: ['국내 기업 등장', 'dom'], first_a_grade: ['첫 A등급', 'firsta'], conflicts_news: ['기사와 상충', 'conf'] };
-  D.researchHighlights = function (b) {
-    var list = (b && b.research_highlights) || [];
+  D.researchHighlights = function (list) {
+    list = Array.isArray(list) ? list : ((list && list.research_highlights) || []);
     if (!list.length) return null;
     return h('section', { class: 'rh-band', 'aria-labelledby': 'rh-h' },
       h('div', { class: 'rh-head' }, h('span', { class: 'rh-pill', text: '연구·근거' }),
