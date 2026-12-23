@@ -1630,9 +1630,6 @@ dd.pre-line { white-space: pre-line; }
   .grade-box { width: 48px; height: 48px; flex-basis: 48px; }
   .grade-tip { width: 240px; }
 }
-/* 표시 규칙 1: 이슈 카드 맨 아래, 점선으로 구분한 학술 근거 한 줄 */
-.bres { position: relative; margin-top: 16px; }
-.bres::before { content: ''; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px dashed var(--line); }
 
 /* ---- 2026-12-23 논문 등급 보기 (목업 2, paper-view.js: 연구·과제 화면 · 시그널 상세) ---- */
 .pgv { display: flex; flex-direction: column; gap: 14px; }
@@ -1681,3 +1678,27 @@ dd.pre-line { white-space: pre-line; }
   .pgv .sp-use.empty { display: none; }
   .pgv-sort { display: none; }
 }
+
+/* ---- 2026-12-23 SUMMARY 목업 1 맞춤 ---- */
+.btail { color: var(--faint, #8B98A8); }
+/* ① 이슈별 학술 근거: 연보라 테두리 상자, 글자는 본문색, 핵심 결과는 굵게 */
+.bres { align-items: flex-start; margin-top: 12px; padding: 9px 12px; border: 1px solid #E4DAFB; background: #F8F5FF; color: var(--ink2);
+  border-radius: 8px; line-height: 1.5; }
+.bres:hover { color: var(--ink); background: #F3EEFF; filter: none; }
+.bres .grade-sm { margin-top: 1px; min-width: 22px; height: 22px; }
+.bres mark.hl { background: none; padding: 0; font-weight: 800; color: var(--ink); }
+.bres-ico { opacity: 0.6; }
+/* ② 연구·근거: 연보라 바탕 띠 + 흰 카드 */
+.rh-band { margin-top: 18px; padding: 14px 18px 16px; background: #FAF7FF; border: 1px solid #E4DAFB; border-left: 1px solid #E4DAFB; border-radius: 12px; }
+.rh-head h3 { color: var(--ink); font-size: 1.1rem; }
+.rh-head .right { color: #6D28D9; font-weight: 700; text-decoration: none; }
+.rh-pill { background: #7C3AED; border-radius: 6px; padding: 2px 9px; }
+.rh-card { border: 1px solid var(--line2); padding: 14px 18px; gap: 6px; }
+.rh-card h4 { font-size: 1.05rem; }
+.rh-tag.dom { background: #E0EBFF; color: #1D4ED8; } .rh-tag.firsta { background: #DCFCE7; color: #15803D; } .rh-tag.conf { background: #FFEDD5; color: #C2410C; }
+.rh-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.rh-meta .grade-sm { min-width: 22px; height: 22px; }
+/* ⑤ 연구·R&D 칸: 보라 테두리 · 보라 숫자(편) · 등급 분포 */
+.tile.tile-research { border: 2px solid #7C3AED; box-shadow: 0 0 0 3px #F1EAFF; }
+.tile-research .tile-num, .tile-research .tile-num small { color: #6D28D9; }
+.tile-research .tile-grades { color: #6D28D9; font-weight: 700; letter-spacing: 0.06em; font-size: 0.8rem; }

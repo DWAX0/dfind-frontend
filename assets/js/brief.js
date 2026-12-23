@@ -13,6 +13,12 @@
     '경쟁사·파트너사': 'risk', '지배구조': 'risk', '실적': 'risk'
   };
   D.BRIEF_COLS = COLS;
+  /* 한 줄 결론: 강조 단어 형광펜 + ' — ' 뒤(해석·행동 제안)는 회색 (목업 1) */
+  D.markLine = function (text, words) {
+    var t = String(text || ''), i = t.indexOf(' — ');
+    if (i < 0) return D.markText(t, words);
+    return D.markText(t.slice(0, i), words).concat([h('span', { class: 'btail', text: ' — ' }, D.markText(t.slice(i + 3), words))]);
+  };
 
   /* 글 안의 강조 단어를 형광펜으로 (긴 낱말 먼저, 겹치면 앞의 것) */
   D.markText = function (text, words) {
@@ -98,7 +104,7 @@
         issues.length ? issues.map(function (it) {
           return h('div', { class: 'bissue' },
             it.title ? h('h4', null, it.title, it.is_first_seen ? newPill() : null) : null,
-            h('p', null, D.markText(it.line, it.highlights)),
+            h('p', null, D.markLine(it.line, it.highlights)),
             (it.evidence || []).length ? h('div', { class: 'bev' }, (it.evidence || []).map(function (e, i) {
               return [i ? h('span', { class: 'sep', text: ' · ' }) : null, evLink(e)];
             })) : null,
@@ -116,7 +122,7 @@
     return h('a', { class: 'bres', href: href, title: (r.evidence || []).map(function (e) {
       return [e.title_ko, [e.design, e.n, e.journal, e.date].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
     }).join('\n') }, D.gradeBadge(r.grade, null), h('span', { class: 'bres-ico', 'aria-hidden': 'true', text: '📄' }),
-      h('span', { text: (/^학술 근거/.test(r.line) || !r.count ? '' : '학술 근거 ' + r.count + '편 · ') + r.line }));
+      h('span', null, (/^학술 근거/.test(r.line) || !r.count ? '' : '학술 근거 ' + r.count + '편 · '), D.markText(r.line, r.highlights)));
   }
   /* 연구·근거 섹션 (조건에 맞는 논문이 있을 때만, 0~2건): 국내 기업 등장 · 첫 A등급 · 기사와 상충 */
   var RH = { domestic_company: ['국내 기업 등장', 'dom'], first_a_grade: ['첫 A등급', 'firsta'], conflicts_news: ['기사와 상충', 'conf'] };
@@ -132,7 +138,7 @@
         return h('article', { class: 'rh-card' },
           r[0] ? h('span', { class: 'rh-tag ' + r[1], text: r[0] }) : null,
           h('h4', null, ev.item_key ? h('a', { href: D.itemHref(ev.item_key), text: x.title || ev.title_ko || '' }) : (x.title || '')),
-          h('p', null, D.markText(x.line, x.highlights)),
+          h('p', null, D.markLine(x.line, x.highlights)),
           h('p', { class: 'rh-meta' }, D.gradeBadge(ev.grade, ev.design),
             ' ' + [ev.design, ev.n, ev.country, ev.journal, ev.date].filter(Boolean).join(' · ')));
       })));

@@ -199,15 +199,14 @@
   function researchTile(rs) {
     var t = tiles.querySelector('[data-kind="연구·R&D"]');
     if (!t || !rs.ok || !rs.v || !rs.v.week) return;
-    var w = rs.v.week, n = Number(w.n) || 0, news = t.getAttribute('data-n');
-    var g = ['A ' + w.A, 'B ' + w.B, 'C·D ' + (Number(w.C) + Number(w.D))].join(' · ');
-    D.set(t, h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-research' }), '연구·R&D'),
+    var w = rs.v.week, n = Number(w.n) || 0;
+    var g = ['A ' + w.A, 'B ' + w.B, 'C·D ' + (Number(w.C) + Number(w.D))].join('·');
+    D.set(t, h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-market' }), '연구·R&D'),
       h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '편' })),
-      h('span', { class: 'tile-note tile-grades', text: n ? g : '이번 주 논문 없음' }),
-      Number(news) ? h('span', { class: 'tile-note', text: '기사 ' + D.num(news) + '건' }) : null);
-    t.href = 'research.html?per=7';
+      h('span', { class: 'tile-note tile-grades', text: n ? g : '이번 주 논문 없음' }));
+    t.href = 'research.html?per=7&kind=' + encodeURIComponent('학술 논문');
     t.classList.add('tile-research');
-    t.classList.toggle('zero', !n && !Number(news));
+    t.classList.toggle('zero', !n);
   }
 
   function drawKinds(rc, q) {
