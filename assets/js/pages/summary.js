@@ -72,7 +72,8 @@
     var pBrief = pDaily.then(function (x) { return x.ok ? D.briefOf(x.v) : null; });
     when([pDaily, pBrief], function (x, brief) { drawConclusions(x, brief, d, r); });
     when([pBrief, pFeed], function (brief, f) { drawSense(brief, f, d); });
-    when([pBrief, pPaperHl], function (brief, ph) { drawPaperHighlights(brief, ph); });
+    var pCheck = D.role === 'admin' ? settle(D.rpc('dash_research_check', { p_date: d })) : Promise.resolve(null);
+    when([pBrief, pPaperHl, pCheck], function (brief, ph, ck) { drawPaperHighlights(brief, ph, ck); });
     when([pCounts], function (c) {
       drawTiles(c, '?per=range&from=' + feedFrom + '&to=' + d);
       pResearch.then(function (rs) { if (my === loadSeq) researchTile(rs); });  // 연구·R&D 칸: 이번 주 논문 수·등급 (2026-12-23)
@@ -166,14 +167,36 @@
 
   /* 오늘 주목할 논문 (표시 규칙 2): Claude 결론(research_highlights)이 고른 것 먼저, 모자라면 DB 규칙
      (이번 주 국내 기업 A·B 논문 · 키워드 첫 A등급, dash_paper_highlights)으로 채워 최대 2건. 없으면 섹션 숨김 */
-  function drawPaperHighlights(brief, ph) {
+  function drawPaperHighlights(brief, ph, ck) {
     var list = ((brief && brief.research_highlights) || []).slice(0, 2), seen = {};
     list.forEach(function (x) { ((x.evidence || [])[0] || {}).item_key && (seen[x.evidence[0].item_key] = 1); });
     if (ph && ph.ok) (ph.v || []).forEach(function (x) {
       var k = ((x.evidence || [])[0] || {}).item_key;
       if (list.length < 2 && k && !seen[k]) { seen[k] = 1; list.push(x); }
     });
-    D.set(paperHl, D.researchHighlights(list));
+    var issuesWithResearch = ((brief && brief.columns) || []).some(function (c) { return (c.issues || []).some(function (i) { return i.research; }); });
+    D.set(paperHl, D.researchHighlights(list), list.length && issuesWithResearch ? null : researchCheck(ck, list.length, issuesWithResearch, brief));
+  }
+  /* 관리자에게만: 학술 근거 줄·오늘 주목할 논문이 안 보일 때 어느 단계에서 걸러졌는지 (조건: A·B · 관련도 중간 이상 · 이번 주 새 논문) */
+  function researchCheck(ck, nHl, hasRes, brief) {
+    if (!ck) return null;
+    if (!ck.ok) {
+      var m = (ck.e && ck.e.message) || '';
+      return h('p', { class: 'rck' }, h('b', { text: '관리자 점검 · ' }),
+        /function|schema cache|PGRST202/i.test(m) ? 'SQL 20261223a~e 를 아직 실행하지 않은 것 같아요 (학술 근거·오늘 주목할 논문이 나오려면 필요).' : '점검 실패: ' + m);
+    }
+    var c = ck.v || {}, lines = [];
+    if (!hasRes) {
+      lines.push(!brief ? '이슈별 학술 근거: 이날 결론이 아직 없어요.'
+        : c.brief_highlights === -1 ? '이슈별 학술 근거: 이 결론은 예전 프롬프트로 만들어졌어요. 오늘의 결론 입력에서 프롬프트를 새로 복사해 다시 만들면 나와요.'
+        : '이슈별 학술 근거: Claude 가 이슈와 맞는 논문을 고르지 않았어요 (입력 [5] 논문 = 12개월 관련도 중간 이상 ' + c.papers_12m_mid + '편, 그중 A·B ' + c.papers_12m_ab_mid + '편).');
+    }
+    if (!nHl) {
+      lines.push('오늘 주목할 논문: 이번 주 새 논문 ' + c.week_new + '편 → 관련도 중간 이상 ' + c.week_mid + ' → A·B 등급 ' + c.week_ab
+        + ' → 국내 기업 ' + c.week_domestic + ' / 키워드 첫 A ' + c.week_first_a + (c.week_ab ? '' : ' (조건에 맞는 논문이 없어 숨김)'));
+    }
+    if (c.no_grade_12m) lines.push('등급을 못 정한 논문 ' + c.no_grade_12m + '편 (12개월) — 수집 때 논문 유형을 400편씩 채우고, 학술 논문 정리를 저장하면 등급이 붙어요.');
+    return lines.length ? h('div', { class: 'rck' }, h('b', { text: '관리자 점검 (관리자에게만 보임)' }), h('ul', null, lines.map(function (t) { return h('li', { text: t }); }))) : null;
   }
 
   // 숫자 칸: 뉴스 화면의 구분(분류 키워드)별 건수 (전날~당일). 인허가·연구·공시·조달은 아래 '분야별 새 소식' 칸에서

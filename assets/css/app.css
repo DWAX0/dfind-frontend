@@ -1702,3 +1702,5 @@ dd.pre-line { white-space: pre-line; }
 .tile.tile-research { border: 2px solid #7C3AED; box-shadow: 0 0 0 3px #F1EAFF; }
 .tile-research .tile-num, .tile-research .tile-num small { color: #6D28D9; }
 .tile-research .tile-grades { color: #6D28D9; font-weight: 700; letter-spacing: 0.06em; font-size: 0.8rem; }
+.rck { margin: 14px 0 0; padding: 10px 14px; border: 1px dashed #C4B5FD; border-radius: 10px; background: #FBFAFF; font-size: 0.86rem; color: var(--muted); }
+.rck ul { margin: 4px 0 0; padding-left: 18px; }
