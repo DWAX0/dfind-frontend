@@ -101,10 +101,41 @@
             h('p', null, D.markText(it.line, it.highlights)),
             (it.evidence || []).length ? h('div', { class: 'bev' }, (it.evidence || []).map(function (e, i) {
               return [i ? h('span', { class: 'sep', text: ' · ' }) : null, evLink(e)];
-            })) : null);
+            })) : null,
+            researchLine(it.research));
         }) : h('p', { class: 'note', text: '해당 소식 없음' }));
     });
     return [h('p', { class: 'bheadline' }, D.markText(b.headline, b.headline_highlights)), h('div', { class: 'bcols' }, cols)];
+  };
+
+  /* 2026-12-23 이슈별 학술 근거 한 줄 (결론 v2): [등급] 학술 근거 N편 · 핵심 결과 → 시그널 상세 › 연구/과제 */
+  function researchLine(r) {
+    if (!r || !r.line) return null;
+    var href = r.keyword ? 'signal.html?kw=' + encodeURIComponent(r.keyword) + '&tab=papers'
+      : (r.evidence && r.evidence[0] && r.evidence[0].item_key ? D.itemHref(r.evidence[0].item_key) : 'research.html');
+    return h('a', { class: 'bres', href: href, title: (r.evidence || []).map(function (e) {
+      return [e.title_ko, [e.design, e.n, e.journal, e.date].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+    }).join('\n') }, D.gradeBadge(r.grade, null), h('span', { class: 'bres-ico', 'aria-hidden': 'true', text: '📄' }),
+      h('span', { text: (/^학술 근거/.test(r.line) || !r.count ? '' : '학술 근거 ' + r.count + '편 · ') + r.line }));
+  }
+  /* 연구·근거 섹션 (조건에 맞는 논문이 있을 때만, 0~2건): 국내 기업 등장 · 첫 A등급 · 기사와 상충 */
+  var RH = { domestic_company: ['국내 기업 등장', 'dom'], first_a_grade: ['첫 A등급', 'firsta'], conflicts_news: ['기사와 상충', 'conf'] };
+  D.researchHighlights = function (b) {
+    var list = (b && b.research_highlights) || [];
+    if (!list.length) return null;
+    return h('section', { class: 'rh-band', 'aria-labelledby': 'rh-h' },
+      h('div', { class: 'rh-head' }, h('span', { class: 'rh-pill', text: '연구·근거' }),
+        h('h3', { id: 'rh-h', text: '오늘 주목할 논문 ' + list.length + '건' }),
+        h('a', { class: 'right', href: 'research.html', text: '연구/과제 전체 보기 ›' })),
+      h('div', { class: 'rh-cards' }, list.map(function (x) {
+        var ev = (x.evidence || [])[0] || {}, r = RH[x.reason] || ['', ''];
+        return h('article', { class: 'rh-card' },
+          r[0] ? h('span', { class: 'rh-tag ' + r[1], text: r[0] }) : null,
+          h('h4', null, ev.item_key ? h('a', { href: D.itemHref(ev.item_key), text: x.title || ev.title_ko || '' }) : (x.title || '')),
+          h('p', null, D.markText(x.line, x.highlights)),
+          h('p', { class: 'rh-meta' }, D.gradeBadge(ev.grade, ev.design),
+            ' ' + [ev.design, ev.n, ev.country, ev.journal, ev.date].filter(Boolean).join(' · ')));
+      })));
   };
 
   /* 신기술 확보 감지 한 줄: [배지] 기업 · 한 줄 · 날짜 · NEW */

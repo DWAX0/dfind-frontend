@@ -299,6 +299,53 @@
   /* 2026-12-17 학술 논문 한 줄: 원제 → 한글 제목 → 핵심 키워드 → 관련도 근거 1줄 → 관련도·주제·연관 키워드 (Claude 정리) */
   var REL = { high: ['높음', 'rel-high'], mid: ['중간', 'rel-mid'], low: ['낮음', 'rel-low'] };
   D.relBadge = function (level) { var r = REL[level] || REL.low; return D.h('span', { class: 'badge rel ' + r[1], text: '관련도 ' + r[0] }); };
+  /* 2026-12-23 근거 등급 (프롬프트 2-1 · 결론 v2): A 인과 입증 / B 실사용 근거 / C·D 초기·참고 */
+  D.GRADES = {
+    A: ['인과 입증', '메타분석·체계적 문헌고찰(RCT 대상), RCT', '효과를 인과적으로 입증'],
+    B: ['실사용 근거', '코호트, 실사용(RWE), 비무작위 대조, 환자-대조군', ''],
+    C: ['초기 근거', '단면, 파일럿·타당성, 단일군, 증례', ''],
+    D: ['참고', '서술·스코핑 리뷰, 사설·의견, 프로토콜', '']
+  };
+  var DESIGN_NAME = { 'RCT': '무작위 대조시험(RCT)', '메타분석': '메타분석', '체계적 문헌고찰': '체계적 문헌고찰' };
+  /* 등급 배지: 작게(sm) 또는 정사각형(box, 등급 + 연구 설계). 마우스를 올리거나 누르면 A~D 기준 설명 */
+  D.gradeBadge = function (grade, design, o) {
+    o = o || {};
+    var g = /^[ABCD]$/.test(grade || '') ? grade : null;
+    if (!g) return o.box ? D.h('span', { class: 'grade-box gx', text: '–', title: '연구 설계를 아직 모릅니다' }) : null;
+    var tip = D.h('span', { class: 'grade-tip', role: 'tooltip' },
+      D.h('b', { text: '근거 등급 ' + g + (design ? ' · ' + (DESIGN_NAME[design] || design) : '') }),
+      D.h('ul', null, ['A', 'B', 'C', 'D'].map(function (k) {
+        return D.h('li', { class: k === g ? 'on' : '' }, D.h('span', { class: 'grade-sm g' + k, text: k }),
+          D.h('span', { text: D.GRADES[k][1] + (k === g && D.GRADES[k][2] ? ' → ' + D.GRADES[k][2] : '') }));
+      })),
+      D.h('small', { text: '연구 설계만으로 판정 · 근거: PubMed Publication Type · 표본 수·기간·펀딩은 등급에 반영하지 않아요' }));
+    var at = { class: (o.box ? 'grade-box' : 'grade-sm') + ' g' + g, tabindex: '0', 'aria-label': '근거 등급 ' + g + (design ? ', ' + design : '') };
+    return D.h('span', at, o.box ? [D.h('b', { text: g }), design ? D.h('small', { text: design.replace('(RWE)', '') }) : null] : g, tip);
+  };
+  /* 한 줄 결론 + 노란 강조 구절 */
+  D.paperLine = function (p) {
+    if (!p.summary_line) return null;
+    var t = p.summary_line, hl = p.highlight, i = hl ? t.indexOf(hl) : -1;
+    return D.h('p', { class: 'paper-line' }, i < 0 ? t : [t.slice(0, i), D.h('mark', { text: hl }), t.slice(i + hl.length)]);
+  };
+  /* 메타 한 줄: 표본 · 기간 · 국가 · 저널 · 날짜 · 관련도 */
+  D.paperMeta = function (p, f) {
+    var rel = { high: '관련도 높음', mid: '관련도 중간', low: '' }[p.relevance] || '';
+    var parts = [p.n, p.period, p.country, p.journal || (f && f.journal), f ? D.fmt(f.item_date) : (p.item_date ? D.fmt(p.item_date) : '')].filter(Boolean);
+    return D.h('p', { class: 'paper-meta' }, parts.map(function (x, i) { return [i ? D.h('span', { class: 'sep', text: '·' }) : null, i === 0 && p.n ? D.h('b', { text: x }) : x]; }),
+      rel ? [D.h('span', { class: 'sep', text: '·' }), D.h('span', { class: 'rel-' + p.relevance, text: rel })] : null);
+  };
+  /* 활용 · 보완 · 기업 */
+  D.paperUse = function (p) {
+    var cos = (p.companies || []).filter(function (c) { return c && c.name; });
+    if (!p.use_note && !p.gap_note && !cos.length) return null;
+    return D.h('dl', { class: 'paper-use' },
+      p.use_note ? [D.h('dt', { class: 'u-use', text: '활용' }), D.h('dd', { text: p.use_note })] : null,
+      p.gap_note ? [D.h('dt', { class: 'u-gap', text: '보완' }), D.h('dd', { text: p.gap_note })] : null,
+      [D.h('dt', { class: 'u-co', text: '기업' }), D.h('dd', null, cos.length ? cos.map(function (c, i) {
+        return [i ? ', ' : null, D.h('b', { text: c.name }), c.domestic ? D.h('span', { class: 'dom-tag', text: '국내' }) : null, c.role ? ' (' + c.role + ')' : ''];
+      }) : D.h('span', { class: 'note', text: '특정 기업 없음' }))]);
+  };
   function paperItem(f, p, o) {
     var ko = p.title_ko || null;
     var strong = p.relevance === 'high' || p.relevance === 'mid';
@@ -306,18 +353,23 @@
     var row = D.h('div', { class: 'list-item paper-item' },
       D.h('div', { class: 'list-meta' },
         D.catBadge(f.category, f.kind),
+        D.gradeBadge(p.grade, p.design),
+        p.design ? D.h('span', { class: 'note', text: p.design }) : null,
         D.isNewItem(f) ? D.badge('NEW', 'new') : null,
         D.companyLink(f.company_id, f.company_name),
         D.h('span', { text: [D.fmt(f.item_date), f.source_label].filter(Boolean).join(' · ') }),
         o.noStar ? null : D.favButton('item', f.item_key, ko || D.clean(f.title), { small: true, right: true })),
-      ko ? D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }) : null,
       title,
+      ko ? D.h('span', { class: 'paper-en', lang: 'en', text: D.clean(f.title) }) : null,
+      D.paperLine(p),
+      (p.n || p.period || p.country) ? D.paperMeta({ n: p.n, period: p.period, country: p.country }) : null,
       (p.keywords || []).length ? D.h('span', { class: 'paper-kw', 'aria-label': '핵심 키워드' }, p.keywords.map(function (k) { return D.h('span', { class: 'kw-chip', text: k }); })) : null,
       // 관련도 높음·중간만 근거·주제·연관 키워드 (낮음은 배지만)
       strong ? D.h('span', { class: 'paper-why', text: p.relevance_reason || '' }) : null,
       D.h('span', { class: 'paper-rel' }, D.relBadge(p.relevance),
-        strong && p.relevance_topic ? D.h('b', { text: p.relevance_topic }) : null,
+        strong && p.relevance_topic ? D.h('a', { href: D.root + 'signal.html?kw=' + encodeURIComponent(p.relevance_topic) + '&tab=papers', text: p.relevance_topic }) : null,
         strong && (p.relevance_terms || []).length ? D.h('span', { class: 'note', text: '연관: ' + p.relevance_terms.join(', ') }) : null),
+      D.paperUse(p),
       f.url ? D.h('span', { class: 'list-links' }, D.h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', text: '원본 보기 (PubMed)' })) : null);
     if (!o.noAccordion) row.appendChild(accordion(f, title, row));
     return row;
@@ -541,7 +593,7 @@
   /* 2026-12-14 속도: 화면을 옮겨도 5분 안에 같은 조회는 다시 받지 않음 (이 탭 안에서만, 브라우저 sessionStorage)
      - 새로고침(F5)하면 새로 받음 · 무엇이든 바꾸면(admin_*·저장·삭제) 모두 비움 · 같은 조회가 동시에 두 번 나가지 않게 묶음 */
   var CACHE_MS = 5 * 60e3, CK = 'dfind-c:';
-  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai|research_signals|g2b_process)$/;
+  var CACHEABLE = /^dash_(feed|feed_counts|feed_weeks|market_signals|keyword_news|summary_news|company_scores|company_updates|company|company_list|company_activity|list|list_kinds|innovations|news_groups|news_tags|news_keywords|files|digital_products|digital_licenses|schedules|search|search_companies|search_terms|paper_ai|research_signals|g2b_process|signal_detail)$/;
   var reloaded = (function () {
     try { var n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
   })();

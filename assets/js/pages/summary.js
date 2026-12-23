@@ -71,6 +71,7 @@
     when([pBrief, pFeed], function (brief, f) { drawSense(brief, f, d); });
     when([pCounts], function (c) {
       drawTiles(c, '?per=range&from=' + feedFrom + '&to=' + d);
+      pResearch.then(function (rs) { if (my === loadSeq) researchTile(rs); });  // 연구·R&D 칸: 이번 주 논문 수·등급 (2026-12-23)
       if (c.ok) {
         var total = c.v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
         subEl.textContent += ' ' + D.num(total) + '건';
@@ -156,7 +157,7 @@
       D.set(concl, head, D.empty('이날 결론이 아직 없습니다.' + (D.role === 'admin' ? ' 관리자 › 오늘의 결론 입력에서 Claude 결론을 넣거나 \'요약 만들기\'를 누르세요.' : '')));
       return;
     }
-    D.set(concl, head, D.briefView(brief));
+    D.set(concl, head, D.briefView(brief), D.researchHighlights(brief));
   }
 
   // 숫자 칸: 뉴스 화면의 구분(분류 키워드)별 건수 (전날~당일). 인허가·연구·공시·조달은 아래 '분야별 새 소식' 칸에서
@@ -168,7 +169,7 @@
       n[x.kind] = (n[x.kind] || 0) + Number(x.item_count); total += Number(x.item_count);
     });
     var tile = function (label, cnt, href, note, cls) {
-      return h('a', { class: 'tile' + (cls || '') + (cnt ? '' : ' zero'), href: href },
+      return h('a', { class: 'tile' + (cls || '') + (cnt ? '' : ' zero'), href: href, 'data-kind': label, 'data-n': String(cnt) },
         h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-market' }), label),
         h('span', { class: 'tile-num' }, D.num(cnt), h('small', { text: '건' })),
         note ? h('span', { class: 'tile-note', text: note }) : null);
@@ -176,6 +177,21 @@
     tiles.classList.add('tiles-news');
     D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, '전날~당일', ' tile-all'),
       NEWS_TILE_KINDS.map(function (k) { return tile(k, n[k] || 0, 'market.html' + q + '&kind=' + encodeURIComponent(k)); }));
+  }
+
+  /* 연구·R&D 칸: 이번 주(최근 7일) 논문 수(관련도 중간 이상)와 등급 분포 → 연구·과제 화면 */
+  function researchTile(rs) {
+    var t = tiles.querySelector('[data-kind="연구·R&D"]');
+    if (!t || !rs.ok || !rs.v || !rs.v.week) return;
+    var w = rs.v.week, n = Number(w.n) || 0, news = t.getAttribute('data-n');
+    var g = ['A ' + w.A, 'B ' + w.B, 'C·D ' + (Number(w.C) + Number(w.D))].join(' · ');
+    D.set(t, h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-research' }), '연구·R&D'),
+      h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '편' })),
+      h('span', { class: 'tile-note tile-grades', text: n ? g : '이번 주 논문 없음' }),
+      Number(news) ? h('span', { class: 'tile-note', text: '기사 ' + D.num(news) + '건' }) : null);
+    t.href = 'research.html?per=7';
+    t.classList.add('tile-research');
+    t.classList.toggle('zero', !n && !Number(news));
   }
 
   function drawKinds(rc, q) {
@@ -232,12 +248,18 @@
     var paperBy = {};
     if (rr && rr.ok && rr.v) (rr.v.topics || []).forEach(function (t) { paperBy[t.topic] = t; });
     function papers(k) {
-      var t = paperBy[k];
+      var t = paperBy[k], note = ((by[k] || {}).research || {}).note;  // Claude 결론의 연구 근거 한 줄
       if (!rr || !rr.ok || !rr.v) return null;  // SQL 전이면 논문 칸 없음
       var n = t ? Number(t.high) + Number(t.mid) : 0;
+      var g = t && t.grades;
       return h('div', { class: 'sig-part sig-paper' },
         h('p', { class: 'sig-label' }, h('span', { class: 'src-tag paper', text: '논문' }), h('b', { text: ' ' + n + '건' }),
           n ? h('span', { class: 'note', text: ' (관련 높음 ' + t.high + ' · 중간 ' + t.mid + ')' }) : null),
+        // 연구 상태 (IT 계산: 기사 흐름 × 12개월 논문) · 12개월 등급 분포
+        t && t.status ? h('p', { class: 'sig-status' },
+          h('a', { class: 'rs-status st-' + String(t.status).replace(/[^가-힣]/g, ''), href: 'signal.html?kw=' + encodeURIComponent(k) + '&tab=papers', text: t.status }),
+          h('span', { class: 'note', text: ' 12개월 ' + t.papers_12m + '편' + (g && t.papers_12m ? ' (A ' + g.A + ' · B ' + g.B + ' · C ' + g.C + ' · D ' + g.D + ')' : '') })) : null,
+        note ? h('p', { class: 'sig-line sig-rnote', text: note }) : null,
         t && t.items.length ? h('ul', { class: 'rs-list' }, t.items.slice(0, 2).map(function (x) {
           var title = D.clean(x.title);
           return h('li', null, h('a', { href: D.itemHref(x.item_key), lang: x.translated ? 'ko' : 'en', text: title.length > 60 ? title.slice(0, 60) + '…' : title }),
@@ -257,7 +279,7 @@
       var n0 = firstNews[x.keyword];
       var comps = (ai.companies && ai.companies.length ? ai.companies : x.companies) || [];
       return h('div', { class: 'sig ' + cls },
-        h('h3', { text: x.keyword }),
+        h('h3', null, h('a', { href: 'signal.html?kw=' + encodeURIComponent(x.keyword), text: x.keyword, title: '시그널 상세 (기사 · 연구/과제)' })),
         h('div', { class: 'sig-part sig-news' },
         h('p', { class: 'sig-label sig-trend ' + tr[1] }, h('span', { class: 'src-tag news', text: '뉴스' }), h('b', { text: ' ' + tr[0] + ' 기사 ' + x.articles_now }), h('span', { class: 'note', text: ' (지난주 ' + x.articles_prev + ')' })),
         h('span', { class: 'meter small sig-bar' }, D.width(h('span', { class: 'b1' }), x.articles_now / max * 100)),
