@@ -12,7 +12,7 @@
   var SECTIONS = [
     ['A', '인과 입증', '메타분석 · RCT'],
     ['B', '실사용 근거', '코호트 · RWE · 비무작위'],
-    ['CD', '초기·참고 근거', '파일럿 · 단면 · 리뷰 · 의견']
+    ['CD', '초기·참고 근거', '파일럿 · 단면 · 질적 연구 · 리뷰 · 의견']
   ];
   var REL_RANK = { high: 0, mid: 1, low: 2 };
   function relRank(p) { return REL_RANK[p.relevance] === undefined ? 3 : REL_RANK[p.relevance]; }
