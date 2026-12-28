@@ -1704,3 +1704,5 @@ dd.pre-line { white-space: pre-line; }
 .tile-research .tile-grades { color: #6D28D9; font-weight: 700; letter-spacing: 0.06em; font-size: 0.8rem; }
 .rck { margin: 14px 0 0; padding: 10px 14px; border: 1px dashed #C4B5FD; border-radius: 10px; background: #FBFAFF; font-size: 0.86rem; color: var(--muted); }
 .rck ul { margin: 4px 0 0; padding-left: 18px; }
+/* 2026-12-28 SUMMARY 맨 위 공통 기간 (메일과 같음) */
+.sub .period-label { color: var(--ink); }

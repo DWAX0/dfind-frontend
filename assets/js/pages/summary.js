@@ -1,6 +1,6 @@
 /* 01 SUMMARY (v3, 2026-11-30 · 2026-12-14 분야별 새 소식 추가): 오늘의 결론(헤드라인 + 4칸) · 신기술 확보 감지 · 뉴스 분류별 건수 ·
    떠오르는 핵심시장 시그널 · 주목 기업 · 분야별 새 소식(인허가·연구·공시·조달) · 분야별 주요 소식(뉴스)
-   날짜 하나만 고름 (기간 선택 없음). 그날 메일과 같은 범위(전날~당일)를 보여주고,
+   날짜 하나만 고름 (기간 선택 없음). 그날 메일과 같은 범위(지난 메일 날짜~그날, 맨 위에 표기)를 보여주고,
    결론은 매일 9시 작업이 DB(daily_summaries)에 저장해 둔 것을 읽음 — 화면에서는 Claude 를 부르지 않음 */
 (async function () {
   'use strict';
@@ -49,9 +49,15 @@
     var single = r.from === r.to;
     var d = r.to;
     if (sendBar) sendBar.setDay(d);
-    var feedFrom = single ? D.addDays(d, -1) : r.from;
+    // 2026-12-28 공통 기간 = 메일과 같음: 지난 메일을 보낸 날 ~ 이 날짜 (평일 연속이면 전날~당일, 주말·공휴일 뒤엔 쉬는 동안까지)
+    var period = null;
+    if (single) { try { period = await D.rpc('dash_report_period', { p_date: d }); } catch (e) { period = null; } }
+    var feedFrom = single ? ((period && period.from) || D.addDays(d, -1)) : r.from;
     titleEl.textContent = !single ? '기간 요약' : d === TODAY ? D.greeting() : Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일 요약';
-    subEl.textContent = single ? D.fmtLong(d) + ' · 전날과 당일에 발표·승인된 정보' : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보';
+    D.set(subEl, single
+      ? [D.fmtLong(d) + ' · ', h('b', { class: 'period-label', text: '기간 ' + D.fmt(feedFrom) + ' ~ ' + D.fmt(d) + (period && period.after_mail ? ' · 지난 메일 이후' : '') }),
+         ' 발표·승인된 정보']
+      : D.fmt(r.from) + ' ~ ' + D.fmt(r.to) + ' 동안 발표·승인된 정보');
     pastEl.hidden = !(single && d < TODAY);
     pastEl.textContent = '지난 날짜입니다. 결론은 그날 오전 9시 메일과 같은 내용입니다.';
     D.set(paperHl, null);
@@ -76,10 +82,10 @@
     when([pBrief, pPaperHl, pCheck], function (brief, ph, ck) { drawPaperHighlights(brief, ph, ck); });
     when([pCounts], function (c) {
       drawTiles(c, '?per=range&from=' + feedFrom + '&to=' + d);
-      pResearch.then(function (rs) { if (my === loadSeq) researchTile(rs); });  // 연구·R&D 칸: 이번 주 논문 수·등급 (2026-12-23)
+      pResearch.then(function (rs) { if (my === loadSeq) researchTile(rs, period); });  // 연구·R&D 칸: 이번 주 논문 수·등급 (2026-12-23)
       if (c.ok) {
         var total = c.v.reduce(function (s, x) { return s + Number(x.item_count); }, 0);
-        subEl.textContent += ' ' + D.num(total) + '건';
+        subEl.appendChild(document.createTextNode(' ' + D.num(total) + '건'));  // 기간 굵은 글씨는 그대로 두고 건수만 붙임
       }
     });
     when([pSignals, pKwNews, pBrief, pResearch], function (sg, kn, brief, rs) { drawSignals(sg, kn, brief, d, rs); });
@@ -215,23 +221,24 @@
         note ? h('span', { class: 'tile-note', text: note }) : null);
     };
     tiles.classList.add('tiles-news');
-    D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, '전날~당일', ' tile-all'),
+    D.set(tiles, tile('뉴스 전체', total, 'market.html' + q, null, ' tile-all'),
       NEWS_TILE_KINDS.map(function (k) { return tile(k, n[k] || 0, 'market.html' + q + '&kind=' + encodeURIComponent(k)); }));
   }
 
   /* 연구·R&D 칸: 이번 주(최근 7일) 논문 수(관련도 중간 이상)와 등급 분포 → 연구·과제 화면 */
   /* 연구·R&D 칸 (2026-12-28): 큰 숫자 = 전날~당일 논문 수(관련도 중간 이상, 다른 칸과 같은 기간)
      아래 = 이번 주(월~일) 누적 '누적 N건 (m/d~m/d)' · 누르면 연구·과제 › 학술 논문 (이번 주 월요일 ~ 기준일) */
-  function researchTile(rs) {
+  function researchTile(rs, period) {
     var t = tiles.querySelector('[data-kind="연구·R&D"]');
     if (!t || !rs.ok || !rs.v || !rs.v.week) return;
-    var w = rs.v.week, dy = rs.v.day || { n: 0 }, n = Number(dy.n) || 0, wn = Number(w.n) || 0;
+    var w = rs.v.week, dy = rs.v.day || { n: 0 }, wn = Number(w.n) || 0;
+    var n = period && period.papers !== undefined ? Number(period.papers) || 0 : Number(dy.n) || 0;  // 맨 위 공통 기간의 논문 수
     function md(x) { var p = String(x || '').split('-'); return p.length === 3 ? Number(p[1]) + '/' + Number(p[2]) : ''; }
     D.set(t, h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-market' }), '연구·R&D'),
       h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '건' })),
       h('span', { class: 'tile-note tile-grades', text: '누적 ' + D.num(wn) + '건 (' + md(w.from) + '~' + md(w.to) + ')' }));
     t.href = 'research.html?per=range&from=' + w.from + '&to=' + (rs.v.to || w.to) + '&kind=' + encodeURIComponent('학술 논문');
-    t.title = '큰 숫자: 전날~당일 논문 · 누적: 이번 주(월~일) 논문 (관련도 중간 이상)';
+    t.title = '큰 숫자: 맨 위 기간의 논문 · 누적: 이번 주(월~일) 논문 (관련도 중간 이상)';
     t.classList.add('tile-research');
     t.classList.toggle('zero', !n && !wn);
   }
