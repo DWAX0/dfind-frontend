@@ -220,17 +220,20 @@
   }
 
   /* 연구·R&D 칸: 이번 주(최근 7일) 논문 수(관련도 중간 이상)와 등급 분포 → 연구·과제 화면 */
+  /* 연구·R&D 칸 (2026-12-28): 큰 숫자 = 전날~당일 논문 수(관련도 중간 이상, 다른 칸과 같은 기간)
+     아래 = 이번 주(월~일) 누적 '누적 N건 (m/d~m/d)' · 누르면 연구·과제 › 학술 논문 (이번 주 월요일 ~ 기준일) */
   function researchTile(rs) {
     var t = tiles.querySelector('[data-kind="연구·R&D"]');
     if (!t || !rs.ok || !rs.v || !rs.v.week) return;
-    var w = rs.v.week, n = Number(w.n) || 0;
-    var g = ['A ' + w.A, 'B ' + w.B, 'C·D ' + (Number(w.C) + Number(w.D))].join('·');
+    var w = rs.v.week, dy = rs.v.day || { n: 0 }, n = Number(dy.n) || 0, wn = Number(w.n) || 0;
+    function md(x) { var p = String(x || '').split('-'); return p.length === 3 ? Number(p[1]) + '/' + Number(p[2]) : ''; }
     D.set(t, h('span', { class: 'tile-label' }, h('span', { class: 'dot dot-market' }), '연구·R&D'),
-      h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '편' })),
-      h('span', { class: 'tile-note tile-grades', text: n ? g : '이번 주 논문 없음' }));
-    t.href = 'research.html?per=7&kind=' + encodeURIComponent('학술 논문');
+      h('span', { class: 'tile-num' }, D.num(n), h('small', { text: '건' })),
+      h('span', { class: 'tile-note tile-grades', text: '누적 ' + D.num(wn) + '건 (' + md(w.from) + '~' + md(w.to) + ')' }));
+    t.href = 'research.html?per=range&from=' + w.from + '&to=' + (rs.v.to || w.to) + '&kind=' + encodeURIComponent('학술 논문');
+    t.title = '큰 숫자: 전날~당일 논문 · 누적: 이번 주(월~일) 논문 (관련도 중간 이상)';
     t.classList.add('tile-research');
-    t.classList.toggle('zero', !n);
+    t.classList.toggle('zero', !n && !wn);
   }
 
   function drawKinds(rc, q) {
