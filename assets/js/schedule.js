@@ -52,7 +52,9 @@
         h('div', { class: 'sch-strip' },
           h('span', { class: 'sch-ico', 'aria-hidden': 'true' }, D.svg('M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 22)),
           h('div', { class: 'sch-what' }, h('h2', { id: 'sch-' + name, text: title || it.label }),
-            h('span', { class: 'note', text: '한국 시간 · 공휴일은 작업이 스스로 건너뜀' })),
+            h('span', { class: 'note', text: /^mail/.test(name)
+              ? '한국 시간 · 주말·공휴일은 보내지 않고, 다음 평일 메일에 그동안 모인 것까지 담음'
+              : '한국 시간 · 주말·공휴일에도 수집' })),
           h('div', { class: 'sch-when' },
             h('b', { class: 'sch-time' + (it.enabled ? '' : ' off'), text: it.run_time }),
             h('span', { class: 'sch-days', text: it.weekdays_only ? '월~금' : '매일' })),
