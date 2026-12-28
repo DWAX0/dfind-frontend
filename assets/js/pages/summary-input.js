@@ -283,6 +283,10 @@
           await D.rpc('admin_save_brief', { p_date: day, p_answer: a.conclusion, p_input_count: bp ? bp.input_count : 0 });
           done.push(D.fmtLong(day) + ' 결론');
         }
+        D.set(paperPanel, null);  // 학술 논문 정리 탭은 다음에 열 때 새로 불러옴 (남은 논문 수가 바로 맞게)
+        var left = null;
+        try { left = (await D.rpc('admin_paper_prompt', { p_limit: 1 })).pending; } catch (e2) { left = null; }
+        if (left !== null && left !== undefined) done.push(left ? '정리 남은 논문 ' + left + '편 (① 글을 다시 복사해 이어서)' : '정리 남은 논문 없음');
         sayC('저장했습니다: ' + done.join(' · ') + '. SUMMARY · 연구·과제 화면에 바로 보입니다.' + (a.conclusion && day === D.today() ? ' 예약 시각이 지났다면 메일 리포트에서 직접 보내세요.' : ''));
         ans.value = ''; D.set(prev, null);
         D.set(autoBox, D.mailAutoStatus());

@@ -123,7 +123,7 @@
     ['proc', '조달 (나라장터)', 'disclosure.html', function (f) { return f.category === 'disclosure' && /^g2b/.test(f.item_key); }, '낙찰 · 병원·공공 입찰']
   ];
   var fieldOpen = {};
-  function drawFields(r, from, to) {
+  function drawFields(r, from, to, ko) {
     var q = '?per=range&from=' + from + '&to=' + to;
     var head = h('div', { class: 'card-head' }, h('h2', { id: 'fld-h', text: '분야별 새 소식' }));
     if (!r.ok) { D.set(fields, head, D.fail(r.e)); return; }
@@ -133,7 +133,8 @@
       var sec = h('div', { class: 'kn2-sec fk-' + g[0] });
       function row(f) {
         var at = D.briefHref(f.item_key, f.url, f.company_id) || {};
-        at.class = 'kn2-title'; at.text = D.clean(f.title) || '(제목 없음)';
+        at.class = 'kn2-title'; at.text = f.title_ko || D.clean(f.title) || '(제목 없음)';  // 학술 논문은 한글 제목 (정리된 것)
+        if (f.title_ko) at.title = D.clean(f.title);
         return h('div', { class: 'kn2-row fk-row' },
           h('span', { class: 'kn2-chip', title: f.kind, text: f.kind }),
           h('span', { class: 'kn2-press', title: f.company_name || '', text: f.company_name || '' }),
@@ -155,6 +156,16 @@
       return sec;
     });
     D.set(fields, head, h('div', { class: 'kn2' }, secs));
+    // 2026-12-29 연구 칸 학술 논문: 한글 제목(학술 논문 정리 결과)을 불러와 다시 그림
+    if (!ko && rows.some(function (f) { return /^pubmed:/.test(f.item_key) && !f.title_ko; })) {
+      var my = loadSeq;
+      D.loadPaperAi(rows).then(function (by) {
+        if (my !== loadSeq) return;
+        var hit = false;
+        rows.forEach(function (f) { var a = by[f.item_key]; if (a && a.title_ko) { f.title_ko = a.title_ko; hit = true; } });
+        if (hit) drawFields(r, from, to, true);
+      });
+    }
   }
   function wd(s) { return '일월화수목금토'[new Date(s + 'T00:00:00Z').getUTCDay()]; }
   function drawConclusions(rr, brief, d, range) {
